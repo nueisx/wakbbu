@@ -57,3 +57,13 @@ MonoBehaviour:
   pinchHoldSeconds: 1
   ballCenterSqueezeTolerance: 0.96
   ballCenterFrozenMaxShift: 0.035
+  pressureFullDepth: 0.012
+  pressureDeadZone: 0.002
+  pressureMinCutoff: 1.5
+  pressureBeta: 2
+  pressureChangeDeadband: 0.02
+  pressureMaxSlew: 12
+  contactMargin: 0.012
+  calibrationLightSeconds: 3
+  calibrationFirmSeconds: 3
+  calibrationMinRange: 0.004

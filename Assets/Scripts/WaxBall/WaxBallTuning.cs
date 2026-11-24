@@ -163,6 +163,38 @@ namespace WaxBall
         [Tooltip("공 중심이 이 속도(m/s)를 넘게 움직인 프레임은 튄 값으로 보고 직전 위치를 유지한다.")]
         [Min(0.1f)] public float ballCenterMaxSpeed = 1.5f;
 
+        [Header("핸드트래킹: 누르는 세기 (침투 깊이)")]
+        [Tooltip("캘리브레이션 전에 쓰는 기본값. 손가락 끝이 공 안쪽으로 이만큼(m) 들어가면 세기 1이다. 캘리브레이션을 하면 손가락마다 잰 값으로 바뀐다.")]
+        [Range(0.004f, 0.04f)] public float pressureFullDepth = 0.012f;
+
+        [Tooltip("침투가 이 깊이(m) 안이면 세기 0으로 본다. 위치 떨림이 세기로 새지 않게 하는 여유다.")]
+        [Range(0f, 0.01f)] public float pressureDeadZone = 0.002f;
+
+        [Tooltip("세기 필터의 느린 변화 차단 주파수(Hz). 작을수록 떨림이 덜 새지만 따라오는 게 늦다.")]
+        [Min(0.5f)] public float pressureMinCutoff = 1.5f;
+
+        [Tooltip("세기가 빨리 변할수록 차단 주파수를 올리는 정도. 클수록 빠르게 쥐는 것을 지연 없이 따라간다.")]
+        [Min(0f)] public float pressureBeta = 2f;
+
+        [Tooltip("세기가 이 값(0~1)보다 작게 바뀌면 무시한다. Crunch는 세기 변화량을 쌓아서 터지므로, 떨림이 쌓여 Crunch가 폭주하지 않게 한다.")]
+        [Range(0f, 0.1f)] public float pressureChangeDeadband = 0.02f;
+
+        [Tooltip("세기가 1초에 최대 이만큼(0~1) 바뀐다. 한 프레임짜리 값 튐이 세기를 확 올리지 못하게 한다.")]
+        [Min(1f)] public float pressureMaxSlew = 12f;
+
+        [Tooltip("손가락 끝이 공 표면(기준 반지름)에서 이 거리(m)보다 바깥에 있으면 공에 닿지 않은 것으로 본다(접촉점을 지운다).")]
+        [Range(0.002f, 0.04f)] public float contactMargin = 0.012f;
+
+        [Header("핸드트래킹: 캘리브레이션")]
+        [Tooltip("1단계(가볍게 쥐고 가만히)를 재는 시간(초).")]
+        [Min(1f)] public float calibrationLightSeconds = 3f;
+
+        [Tooltip("2단계(꽉 쥐고 가만히)를 재는 시간(초).")]
+        [Min(1f)] public float calibrationFirmSeconds = 3f;
+
+        [Tooltip("꽉 쥘 때와 가볍게 쥘 때의 침투 차이(m)가 이보다 작으면 실패로 보고 이전 값을 유지한다.")]
+        [Range(0.001f, 0.02f)] public float calibrationMinRange = 0.004f;
+
         [Header("핸드트래킹: 왼손 핀치 제스처")]
         [Tooltip("왼손 엄지-검지 핀치를 이 시간(초) 동안 누르고 있으면 리셋한다. 누르는 동안 진행 원이 채워진다.")]
         [Min(0.2f)] public float pinchHoldSeconds = 1f;
