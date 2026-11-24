@@ -4,12 +4,14 @@ using UnityEditor;
 using UnityEditor.Events;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.UI;
 using WaxBall;
 
 /// <summary>
 /// 에디터(dev 씬)에서 핸드트래킹 경로를 시험하는 가짜 손을 만든다. 메뉴 `WaxBall > Add Fake Hand Pipeline To Dev Scene`.
-/// 가짜 손(FakeFingertipSource)이 진짜 핸드트래킹과 같은 경로(필터 → 공 중심 계산 → ...)로 들어가고,
-/// FakeHandCenter(진짜 공 중심)를 Scene 뷰에서 옮겨 Follow Hand를 시험한다.
+/// 가짜 손(FakeFingertipSource)이 진짜 핸드트래킹과 같은 경로(필터 → 공 중심 계산 → 침투 세기 → SetContact)로 들어가고,
+/// FakeHandCenter(진짜 공 중심)를 Scene 뷰에서 옮겨 Follow Hand를 시험한다. Slider는 손가락이 공을 누르는 정도가 되고
+/// grip은 접촉점 세기에서 나온다(Slider가 grip을 직접 넣지 않는다).
 /// 먼저 `WaxBall > Create Dev Test Objects`로 공과 Slider를 만들어 둬야 한다. 기존 가짜 손가락(FakeFingers)은 같은 입력과 겹치지 않게 꺼 둔다.
 /// </summary>
 public static class WaxBallHandPipelineBuilder
@@ -48,7 +50,8 @@ public static class WaxBallHandPipelineBuilder
 
         var fake = root.AddComponent<FakeFingertipSource>();
         WaxBallDevSceneBuilder.SetRef(fake, "tuning", tuning);
-        WaxBallDevSceneBuilder.SetRef(fake, "stateMachine", machine);
+        var slider = Object.FindObjectOfType<Slider>();
+        if (slider != null) WaxBallDevSceneBuilder.SetRef(fake, "squeezeSlider", slider);
         WaxBallDevSceneBuilder.SetRef(fake, "handCenter", center);
         SetMarkers(fake, root.transform, "Tip", TipMarkerDiameter, material);
 
@@ -73,11 +76,31 @@ public static class WaxBallHandPipelineBuilder
         if (sliderInput != null) UnityEventTools.AddPersistentListener(gesture.OnReset, sliderInput.ResetAll);
         else UnityEventTools.AddPersistentListener(gesture.OnReset, machine.ResetBall);
 
+        // Slider는 가짜 손가락을 누르는 입력이 되고, grip은 접촉점 세기에서 나온다(Drive Grip).
+        if (sliderInput != null) SetBool(sliderInput, "driveGrip", false);
+        var contacts = ball.GetComponent<WaxBallContacts>();
+        if (contacts != null) SetBool(contacts, "driveGrip", true);
+
+        // 침투 세기와 SetContact 연결, 캘리브레이션 핀치(에디터에서는 O 키를 1초 누름)
+        var adapter = root.AddComponent<HandContactAdapter>();
+        WaxBallDevSceneBuilder.SetRef(adapter, "tuning", tuning);
+        WaxBallDevSceneBuilder.SetRef(adapter, "source", filtered);
+        WaxBallDevSceneBuilder.SetRef(adapter, "estimator", estimator);
+        WaxBallDevSceneBuilder.SetRef(adapter, "contacts", contacts);
+        var calibrateRing = new GameObject("CalibrateRing").AddComponent<PinchProgressRing>();
+        calibrateRing.transform.SetParent(root.transform, false);
+        WaxBallDevSceneBuilder.SetRef(gesture, "calibrateRing", calibrateRing);
+        var ringSerialized = new SerializedObject(calibrateRing);
+        ringSerialized.FindProperty("label").stringValue = "Calibrate";
+        ringSerialized.FindProperty("color").colorValue = new Color(0.3f, 0.6f, 1f);
+        ringSerialized.ApplyModifiedProperties();
+        UnityEventTools.AddPersistentListener(gesture.OnCalibrate, adapter.StartCalibration);
+
         EnlargeDebugLabel();
 
         EditorSceneManager.MarkSceneDirty(root.scene);
         Selection.activeGameObject = center.gameObject;
-        Debug.Log("가짜 손을 만들었다. FakeHandCenter(진짜 공 중심)를 Scene 뷰에서 옮기면 공이 따라온다. P 키를 1초 누르면 리셋한다.");
+        Debug.Log("가짜 손을 만들었다. FakeHandCenter(진짜 공 중심)를 Scene 뷰에서 옮기면 공이 따라온다. Slider는 손가락이 누르는 정도다. P 키를 1초 누르면 리셋, O 키를 1초 누르면 캘리브레이션을 시작한다.");
     }
 
     private static Transform CreateMarker(string name, Transform parent, float diameter, Material material)
@@ -108,8 +131,15 @@ public static class WaxBallHandPipelineBuilder
         foreach (var label in Object.FindObjectsOfType<TextMeshProUGUI>(true))
         {
             if (label.name != "StateLabel") continue;
-            ((RectTransform)label.transform).sizeDelta = new Vector2(500f, 420f);
+            ((RectTransform)label.transform).sizeDelta = new Vector2(500f, 560f);
         }
+    }
+
+    private static void SetBool(Object target, string field, bool value)
+    {
+        var so = new SerializedObject(target);
+        so.FindProperty(field).boolValue = value;
+        so.ApplyModifiedProperties();
     }
 
     private static GameObject FindRoot(string name)

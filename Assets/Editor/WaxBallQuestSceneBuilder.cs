@@ -29,7 +29,7 @@ public static class WaxBallQuestSceneBuilder
 
     // 디버그 텍스트: 캔버스 한 변 픽셀과 월드 크기(m/픽셀). 500px x 0.0003 = 15cm.
     private const float CanvasScale = 0.0003f;
-    private static readonly Vector2 CanvasSize = new Vector2(500f, 580f);
+    private static readonly Vector2 CanvasSize = new Vector2(500f, 660f);
     private const float CanvasOffsetX = 0.12f;
 
     [MenuItem("WaxBall/Create Quest WaxBall Scene")]
@@ -52,9 +52,9 @@ public static class WaxBallQuestSceneBuilder
 
         var ball = CreateBall(out WaxBallStateMachine machine, out WaxBallContacts contacts, out WaxBallDamage damage);
         WaxBallTuningTools.AssignToOpenScene();
-        CreateInput(machine);
+        CreateInput(machine, contacts);
         CreateFakeFingersInactive(ball.transform, contacts, machine);
-        var fingertips = CreateHandTracking(ball.transform, machine);
+        var fingertips = CreateHandTracking(ball.transform, machine, contacts);
         CreateDebugCanvas(ball.transform, machine, damage, fingertips);
 
         AddToBuildSettings();
@@ -87,10 +87,16 @@ public static class WaxBallQuestSceneBuilder
         return ball;
     }
 
-    private static void CreateInput(WaxBallStateMachine machine)
+    private static void CreateInput(WaxBallStateMachine machine, WaxBallContacts contacts)
     {
         var input = new GameObject("QuestInput").AddComponent<QuestControllerInput>();
         WaxBallDevSceneBuilder.SetRef(input, "stateMachine", machine);
+
+        // 손 추적 접촉점이 있는 동안은 손이 grip을 넣고(Drive Grip), 없으면 트리거가 grip을 넣는다.
+        WaxBallDevSceneBuilder.SetRef(input, "contacts", contacts);
+        var contactsSerialized = new SerializedObject(contacts);
+        contactsSerialized.FindProperty("driveGrip").boolValue = true;
+        contactsSerialized.ApplyModifiedProperties();
     }
 
     // 가짜 손가락은 꺼 둔다. 켜지 않으면 접촉점 입력이 없어서 공 전체가 깨진다(셰이더가 가장 무거운 경우).
@@ -103,7 +109,7 @@ public static class WaxBallQuestSceneBuilder
     }
 
     // 양손 뼈대 표시와 오른손 손가락 끝 표시. 손 모양(메시)은 끄고 뼈대만 보인다(패스스루의 실제 손과 겹쳐 가리지 않게).
-    private static QuestHandFingertips CreateHandTracking(Transform ball, WaxBallStateMachine machine)
+    private static QuestHandFingertips CreateHandTracking(Transform ball, WaxBallStateMachine machine, WaxBallContacts contacts)
     {
         var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(HandPrefabPath);
         if (prefab == null)
@@ -175,6 +181,23 @@ public static class WaxBallQuestSceneBuilder
         if (left != null) WaxBallDevSceneBuilder.SetRef(ring, "anchor", left.transform);
         WaxBallDevSceneBuilder.SetRef(gesture, "resetRing", ring);
         UnityEditor.Events.UnityEventTools.AddPersistentListener(gesture.OnReset, machine.ResetBall);
+
+        // 침투 세기와 SetContact 연결, 왼손 엄지-중지 핀치 길게 = 캘리브레이션(진행 원은 왼손 위 오른쪽에 뜬다)
+        var adapter = root.AddComponent<HandContactAdapter>();
+        WaxBallDevSceneBuilder.SetRef(adapter, "tuning", tuning);
+        WaxBallDevSceneBuilder.SetRef(adapter, "source", filtered);
+        WaxBallDevSceneBuilder.SetRef(adapter, "estimator", estimator);
+        WaxBallDevSceneBuilder.SetRef(adapter, "contacts", contacts);
+        var calibrateRing = new GameObject("CalibrateRing").AddComponent<PinchProgressRing>();
+        calibrateRing.transform.SetParent(root.transform, false);
+        if (left != null) WaxBallDevSceneBuilder.SetRef(calibrateRing, "anchor", left.transform);
+        var ringSerialized = new SerializedObject(calibrateRing);
+        ringSerialized.FindProperty("label").stringValue = "Calibrate";
+        ringSerialized.FindProperty("color").colorValue = new Color(0.3f, 0.6f, 1f);
+        ringSerialized.FindProperty("anchorOffset").vector3Value = new Vector3(0.08f, 0.09f, 0f);
+        ringSerialized.ApplyModifiedProperties();
+        WaxBallDevSceneBuilder.SetRef(gesture, "calibrateRing", calibrateRing);
+        UnityEditor.Events.UnityEventTools.AddPersistentListener(gesture.OnCalibrate, adapter.StartCalibration);
         return tracker;
     }
 

@@ -1,19 +1,21 @@
 using UnityEngine;
+using UnityEngine.UI;
 using WaxBall;
 
 namespace Interaction
 {
     /// <summary>
     /// 에디터 시험용 가짜 손가락 끝 입력(IFingertipSource). 진짜 핸드트래킹과 똑같이
-    /// 손가락 끝 위치 → 필터(FilteredFingertips) → 공 중심 계산(BallCenterEstimator) → (2c) 침투 세기 → SetContact 경로로 들어간다.
-    /// handCenter(진짜 공 중심) 주변에 손가락 세 개가 정해진 방향으로 있고, 상태 머신의 grip(Slider 값)만큼 안쪽으로 눌린다.
+    /// 손가락 끝 위치 → 필터(FilteredFingertips) → 공 중심 계산(BallCenterEstimator) → 침투 세기와 SetContact(HandContactAdapter) 경로로 들어간다.
+    /// handCenter(진짜 공 중심) 주변에 손가락 세 개가 정해진 방향으로 있고, Slider 값만큼 안쪽으로 눌린다.
     /// handCenter를 Scene 뷰에서 옮기면 손이 움직이는 것이고, 아래 노이즈 옵션으로 떨림과 튀는 값, 가려진 손가락(엄지가 검지 자리에 찍힘)을 섞어 필터를 시험한다.
     /// 시험 도구라서 값은 이 컴포넌트의 Inspector에 있다(WaxBallTuning에 넣지 않는다).
     /// </summary>
     public class FakeFingertipSource : MonoBehaviour, IFingertipSource
     {
         [SerializeField] private WaxBallTuning tuning;
-        [SerializeField] private WaxBallStateMachine stateMachine;
+        [Tooltip("손가락이 공을 누르는 정도(0~1)를 정하는 Slider. grip이 접촉점 세기에서 나오므로 상태 머신의 grip이 아니라 이 Slider를 직접 읽는다.")]
+        [SerializeField] private Slider squeezeSlider;
 
         [Tooltip("진짜 공 중심. 이 위치를 공 중심 계산이 찾아내야 한다. 회전하면 손이 같이 돈다.")]
         [SerializeField] private Transform handCenter;
@@ -76,7 +78,7 @@ namespace Interaction
 
             var t = Tuning;
             float radius = t.ballDiameter * 0.5f + t.ballFingertipPadOffset;
-            float squeeze = stateMachine != null ? stateMachine.Grip * squeezeDepth : 0f;
+            float squeeze = squeezeSlider != null ? squeezeSlider.value * squeezeDepth : 0f;
             Quaternion rotation = handCenter.rotation;
             Vector3 center = handCenter.position;
 

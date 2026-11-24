@@ -19,6 +19,8 @@ namespace Interaction
         [SerializeField] private FingertipRecorder recorder;
         [Tooltip("선택 사항. 비워 두면 씬에서 자동으로 찾는다. 연결하면 공 중심 모드, 쥔 손가락 수, 추정 오차를 표시한다.")]
         [SerializeField] private BallCenterEstimator estimator;
+        [Tooltip("선택 사항. 비워 두면 씬에서 자동으로 찾는다. 연결하면 손가락별 누르는 세기, 침투 깊이, 캘리브레이션 상태를 표시한다.")]
+        [SerializeField] private HandContactAdapter adapter;
         [Tooltip("켜면 FPS와 프레임 간격(ms)을 표시한다. 화면 주사율 기준이라 GPU 여유는 OVR Metrics Tool로 따로 본다.")]
         [SerializeField] private bool showFps;
 
@@ -36,6 +38,7 @@ namespace Interaction
             if (filtered == null) filtered = FindObjectOfType<FilteredFingertips>();
             if (recorder == null) recorder = FindObjectOfType<FingertipRecorder>();
             if (estimator == null) estimator = FindObjectOfType<BallCenterEstimator>();
+            if (adapter == null) adapter = FindObjectOfType<HandContactAdapter>();
         }
 
         private void OnEnable()
@@ -133,6 +136,7 @@ namespace Interaction
             if (fingertips != null) text += HandText();
             if (filtered != null) text += FilterText();
             if (estimator != null) text += BallText();
+            if (adapter != null) text += "\n" + adapter.PressureText + "\n" + adapter.StatusText;
             if (recorder != null) text += "\n" + recorder.StatusText;
 
             if (showFps)
