@@ -127,6 +127,11 @@ public static class WaxBallQuestSceneBuilder
         WaxBallDevSceneBuilder.SetRef(tracker, "hand", right.GetComponent<OVRHand>());
         WaxBallDevSceneBuilder.SetRef(tracker, "skeleton", right.GetComponent<OVRSkeleton>());
 
+        // 손가락별 굽힘값(Quest 손 관절 굽힘). 나중에 장갑(WEART) 굽힘 입력으로 갈아끼울 수 있다(HandContactAdapter의 curlSource).
+        var curlSource = root.AddComponent<QuestFingerCurl>();
+        WaxBallDevSceneBuilder.SetRef(curlSource, "hand", right.GetComponent<OVRHand>());
+        WaxBallDevSceneBuilder.SetRef(curlSource, "skeleton", right.GetComponent<OVRSkeleton>());
+
         var material = LoadOrCreateMarkerMaterial();
         var serialized = new SerializedObject(tracker);
         var markers = serialized.FindProperty("markers");
@@ -165,6 +170,7 @@ public static class WaxBallQuestSceneBuilder
         var recorder = root.AddComponent<FingertipRecorder>();
         WaxBallDevSceneBuilder.SetRef(recorder, "filtered", filtered);
         WaxBallDevSceneBuilder.SetRef(recorder, "hand", tracker);
+        WaxBallDevSceneBuilder.SetRef(recorder, "questCurl", curlSource);
 
         // 공 중심 계산(Follow Hand)과 왼손 엄지-검지 핀치 리셋(진행 원은 왼손 위에 뜬다).
         var tuning = WaxBallTuningTools.LoadOrCreate();
@@ -188,6 +194,9 @@ public static class WaxBallQuestSceneBuilder
         WaxBallDevSceneBuilder.SetRef(adapter, "source", filtered);
         WaxBallDevSceneBuilder.SetRef(adapter, "estimator", estimator);
         WaxBallDevSceneBuilder.SetRef(adapter, "contacts", contacts);
+        WaxBallDevSceneBuilder.SetRef(adapter, "curlSource", curlSource);
+        WaxBallDevSceneBuilder.SetRef(recorder, "estimator", estimator);
+        WaxBallDevSceneBuilder.SetRef(recorder, "adapter", adapter);
         var calibrateRing = new GameObject("CalibrateRing").AddComponent<PinchProgressRing>();
         calibrateRing.transform.SetParent(root.transform, false);
         if (left != null) WaxBallDevSceneBuilder.SetRef(calibrateRing, "anchor", left.transform);

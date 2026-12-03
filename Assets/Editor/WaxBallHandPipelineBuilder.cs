@@ -87,6 +87,7 @@ public static class WaxBallHandPipelineBuilder
         WaxBallDevSceneBuilder.SetRef(adapter, "source", filtered);
         WaxBallDevSceneBuilder.SetRef(adapter, "estimator", estimator);
         WaxBallDevSceneBuilder.SetRef(adapter, "contacts", contacts);
+        WaxBallDevSceneBuilder.SetRef(adapter, "curlSource", fake);
         var calibrateRing = new GameObject("CalibrateRing").AddComponent<PinchProgressRing>();
         calibrateRing.transform.SetParent(root.transform, false);
         WaxBallDevSceneBuilder.SetRef(gesture, "calibrateRing", calibrateRing);
@@ -100,7 +101,7 @@ public static class WaxBallHandPipelineBuilder
 
         EditorSceneManager.MarkSceneDirty(root.scene);
         Selection.activeGameObject = center.gameObject;
-        Debug.Log("가짜 손을 만들었다. FakeHandCenter(진짜 공 중심)를 Scene 뷰에서 옮기면 공이 따라온다. Slider는 손가락이 누르는 정도다. P 키를 1초 누르면 리셋, O 키를 1초 누르면 캘리브레이션을 시작한다.");
+        Debug.Log("가짜 손을 만들었다. FakeHandCenter(진짜 공 중심)를 Scene 뷰에서 옮기면 공이 따라온다. Slider는 손가락이 누르는 정도다. P 키를 1초 누르면 리셋, O 키를 1초 누르면 캘리브레이션을 시작한다. H 키를 누르고 있으면 손을 편 자세, F 키는 허공 주먹이다.");
     }
 
     private static Transform CreateMarker(string name, Transform parent, float diameter, Material material)
