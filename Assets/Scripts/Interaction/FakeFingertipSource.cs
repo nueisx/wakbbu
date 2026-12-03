@@ -11,7 +11,7 @@ namespace Interaction
     /// handCenter를 Scene 뷰에서 옮기면 손이 움직이는 것이고, 아래 노이즈 옵션으로 떨림과 튀는 값, 가려진 손가락(엄지가 검지 자리에 찍힘)을 섞어 필터를 시험한다.
     /// 시험 도구라서 값은 이 컴포넌트의 Inspector에 있다(WaxBallTuning에 넣지 않는다).
     /// </summary>
-    public class FakeFingertipSource : MonoBehaviour, IFingertipSource
+    public class FakeFingertipSource : MonoBehaviour, IFingertipSource, IFingerCurlSource
     {
         [SerializeField] private WaxBallTuning tuning;
         [Tooltip("손가락이 공을 누르는 정도(0~1)를 정하는 Slider. grip이 접촉점 세기에서 나오므로 상태 머신의 grip이 아니라 이 Slider를 직접 읽는다.")]
@@ -29,6 +29,32 @@ namespace Interaction
         };
 
         [SerializeField] private bool[] fingerTracked = { true, true, true };
+
+        /// <summary>가짜 손의 자세. 굽힘 방식(IFingerCurlSource)의 허공 시험에 쓴다.</summary>
+        public enum HandPose
+        {
+            /// <summary>공을 쥔 손. 굽힘은 Slider에 따라 가볍게(0)에서 꽉(1) 쥐기 사이를 오간다.</summary>
+            HoldingBall,
+            /// <summary>손을 편 상태. 손끝이 공에서 멀고 굽힘이 작다.</summary>
+            OpenHand,
+            /// <summary>허공에서 쥔 주먹. 손끝이 공에서 멀지만 굽힘은 크다(이때 공이 깨지면 안 된다).</summary>
+            FistInAir
+        }
+
+        [Tooltip("굽힘 방식 시험용 손 자세. 공을 쥔 손 / 편 손 / 허공에서 쥔 주먹.")]
+        [SerializeField] private HandPose handPose = HandPose.HoldingBall;
+
+        [Tooltip("굽힘값: 편 손, 가볍게 쥠(Slider 0), 꽉 쥠(Slider 1), 허공 주먹.")]
+        [SerializeField] private Vector4 curlLevels = new Vector4(0.2f, 0.45f, 0.6f, 0.85f);
+
+        [Tooltip("누르고 있는 동안 손을 편 자세(OpenHand)로 바꾸는 키. 캘리브레이션의 손 펴기 단계에 쓴다.")]
+        [SerializeField] private KeyCode openHandKey = KeyCode.H;
+
+        [Tooltip("누르고 있는 동안 허공 주먹 자세(FistInAir)로 바꾸는 키.")]
+        [SerializeField] private KeyCode fistInAirKey = KeyCode.F;
+
+        [Tooltip("손을 펴거나 허공에서 쥘 때 손끝이 공 표면에서 바깥으로 떨어진 거리(m).")]
+        [SerializeField, Range(0.02f, 0.15f)] private float awayDistance = 0.06f;
 
         [Tooltip("grip 1일 때 손가락 끝이 안쪽으로 눌리는 깊이(m). 실물 스펀지 공이 눌리는 것을 흉내 낸다.")]
         [SerializeField, Range(0f, 0.03f)] private float squeezeDepth = 0.012f;
@@ -63,6 +89,7 @@ namespace Interaction
         private Vector3 wristPosition;
         private Quaternion wristRotation = Quaternion.identity;
         private bool havePose;
+        private float curl;
         private MaterialPropertyBlock block;
 
         private void Awake()
@@ -78,7 +105,13 @@ namespace Interaction
 
             var t = Tuning;
             float radius = t.ballDiameter * 0.5f + t.ballFingertipPadOffset;
-            float squeeze = squeezeSlider != null ? squeezeSlider.value * squeezeDepth : 0f;
+            var pose = Input.GetKey(openHandKey) ? HandPose.OpenHand : Input.GetKey(fistInAirKey) ? HandPose.FistInAir : handPose;
+            float squeezeValue = squeezeSlider != null ? squeezeSlider.value : 0f;
+            float squeeze = pose == HandPose.HoldingBall ? squeezeValue * squeezeDepth : -awayDistance;
+            curl = pose == HandPose.OpenHand ? curlLevels.x
+                : pose == HandPose.FistInAir ? curlLevels.w
+                : Mathf.Lerp(curlLevels.y, curlLevels.z, squeezeValue);
+            curl += (Random.value * 2f - 1f) * jitter * 2f;
             Quaternion rotation = handCenter.rotation;
             Vector3 center = handCenter.position;
 
@@ -135,6 +168,14 @@ namespace Interaction
             if (i < 0 || i >= samples.Length) return false;
             sample = samples[i];
             return sample.tracked;
+        }
+
+        public bool TryGetCurl(WaxFinger finger, out float value, out bool highConfidence)
+        {
+            int i = (int)finger;
+            value = Mathf.Clamp01(curl);
+            highConfidence = true;
+            return i >= 0 && i < samples.Length && samples[i].tracked;
         }
 
         public bool TryGetHandPose(out Vector3 position, out Quaternion rotation)

@@ -67,3 +67,12 @@ MonoBehaviour:
   calibrationLightSeconds: 3
   calibrationFirmSeconds: 3
   calibrationMinRange: 0.004
+  curlDeadZone: 0.01
+  curlDefaultOpen: 0.2
+  curlDefaultLight: 0.45
+  curlDefaultFirm: 0.6
+  curlGripFraction: 0.5
+  curlContactMaxPenetration: 0.025
+  curlMinSpanScale: 0.6
+  calibrationOpenSeconds: 2
+  curlCalibrationMinRange: 0.03

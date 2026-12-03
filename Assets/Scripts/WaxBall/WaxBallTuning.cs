@@ -195,6 +195,34 @@ namespace WaxBall
         [Tooltip("꽉 쥘 때와 가볍게 쥘 때의 침투 차이(m)가 이보다 작으면 실패로 보고 이전 값을 유지한다.")]
         [Range(0.001f, 0.02f)] public float calibrationMinRange = 0.004f;
 
+        [Header("핸드트래킹: 굽힘 기준 세기")]
+        [Tooltip("굽힘값(0 = 편 손, 1 = 주먹)의 이 크기 안쪽 변화는 세기 0으로 본다. 굽힘 떨림이 세기로 새지 않게 하는 여유다.")]
+        [Range(0f, 0.1f)] public float curlDeadZone = 0.01f;
+
+        [Tooltip("캘리브레이션 전에 쓰는 굽힘값. 손을 편 상태.")]
+        [Range(0f, 1f)] public float curlDefaultOpen = 0.2f;
+
+        [Tooltip("캘리브레이션 전에 쓰는 굽힘값. 공을 가볍게 쥔 상태(세기 0). 사람마다 크게 달라서 캘리브레이션을 권한다. 값은 추정이다.")]
+        [Range(0f, 1f)] public float curlDefaultLight = 0.45f;
+
+        [Tooltip("캘리브레이션 전에 쓰는 굽힘값. 공을 꽉 쥔 상태(세기 1). 값은 추정이다.")]
+        [Range(0f, 1f)] public float curlDefaultFirm = 0.6f;
+
+        [Tooltip("손가락 굽힘이 (편 손 ~ 가볍게 쥠) 구간의 이 비율을 넘어야 그 손가락이 공을 쥐고 있다고 본다. 펴진 손가락이 세기를 내지 않게 한다.")]
+        [Range(0f, 1f)] public float curlGripFraction = 0.5f;
+
+        [Tooltip("굽힘값을 세기로 인정하는 손끝의 공 표면 안쪽 깊이 한계(m). 손끝이 공 표면에서 contactMargin보다 바깥이거나 이 깊이보다 안쪽(주먹 속)이면 허공에서 쥔 것으로 보고 세기를 지운다.")]
+        [Range(0.005f, 0.06f)] public float curlContactMaxPenetration = 0.025f;
+
+        [Tooltip("세 손끝 중 가장 먼 두 점의 거리가 공 지름의 이 비율보다 작으면(주먹) 공을 쥔 것이 아니라고 본다.")]
+        [Range(0.2f, 1f)] public float curlMinSpanScale = 0.6f;
+
+        [Tooltip("굽힘 캘리브레이션 0단계(손 펴고 가만히)를 재는 시간(초).")]
+        [Min(1f)] public float calibrationOpenSeconds = 2f;
+
+        [Tooltip("굽힘 캘리브레이션에서 꽉 쥘 때와 가볍게 쥘 때의 굽힘값 차이가 이보다 작으면 실패로 보고 이전 값을 유지한다.")]
+        [Range(0.005f, 0.2f)] public float curlCalibrationMinRange = 0.03f;
+
         [Header("핸드트래킹: 왼손 핀치 제스처")]
         [Tooltip("왼손 엄지-검지 핀치를 이 시간(초) 동안 누르고 있으면 리셋한다. 누르는 동안 진행 원이 채워진다.")]
         [Min(0.2f)] public float pinchHoldSeconds = 1f;

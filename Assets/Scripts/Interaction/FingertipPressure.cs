@@ -5,11 +5,11 @@ namespace Interaction
 {
     /// <summary>
     /// 손가락 하나의 누르는 세기(0~1) 계산(침투 깊이 → 세기). 위치가 떨려도 세기가 튀지 않게 단계마다 보정한다.
-    /// 1. 침투 깊이를 (rest ~ full) 범위로 0~1로 바꾼다. rest는 가볍게 쥘 때, full은 꽉 쥘 때의 침투이고, pressureDeadZone 안은 0이다.
+    /// 1. 입력값(침투 깊이 또는 굽힘값)을 (rest ~ full) 범위로 0~1로 바꾼다. rest는 가볍게 쥘 때, full은 꽉 쥘 때의 값이고, deadZone 안은 0이다.
     /// 2. One Euro 필터로 떨림을 누른다(느릴 때는 강하게, 빠르게 쥘 때는 지연 없이).
     /// 3. 변화가 pressureChangeDeadband보다 작으면 무시한다. Crunch는 세기 변화량을 쌓아서 터지므로 떨림이 쌓이지 않게 한다.
     /// 4. 변화 속도를 pressureMaxSlew로 제한해서 한 프레임짜리 튐이 세기를 확 올리지 못하게 한다.
-    /// 손가락 신뢰도가 Low이면 값을 갱신하지 않고 직전 세기를 유지한다. 장비와 무관하다(침투 깊이만 받는다).
+    /// 손가락 신뢰도가 Low이면 값을 갱신하지 않고 직전 세기를 유지한다. 장비와 무관하다(입력값 하나만 받는다).
     /// </summary>
     public sealed class FingertipPressure
     {
@@ -36,11 +36,11 @@ namespace Interaction
             smoothed = 0f;
         }
 
-        public float Update(float penetration, float rest, float full, float deltaTime, bool lowConfidence, WaxBallTuning tuning)
+        public float Update(float penetration, float rest, float full, float deadZone, float deltaTime, bool lowConfidence, WaxBallTuning tuning)
         {
             float dt = Mathf.Max(deltaTime, 1e-3f);
-            float range = full - rest - tuning.pressureDeadZone;
-            Normalized = range > 1e-4f ? Mathf.Clamp01((penetration - rest - tuning.pressureDeadZone) / range) : 0f;
+            float range = full - rest - deadZone;
+            Normalized = range > 1e-4f ? Mathf.Clamp01((penetration - rest - deadZone) / range) : 0f;
 
             if (!hasValue)
             {
