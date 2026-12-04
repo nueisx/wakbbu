@@ -21,10 +21,14 @@ namespace Interaction
         [SerializeField] private BallCenterEstimator estimator;
         [Tooltip("선택 사항. 비워 두면 씬에서 자동으로 찾는다. 연결하면 손가락별 누르는 세기, 침투 깊이, 캘리브레이션 상태를 표시한다.")]
         [SerializeField] private HandContactAdapter adapter;
+        [Tooltip("선택 사항. 글자 뒤에 까는 반투명 검은 배경. 연결하면 글자 크기에 맞춰 늘어난다(밝은 하늘 배경에서도 읽히게).")]
+        [SerializeField] private RectTransform background;
+        [SerializeField] private float backgroundPadding = 10f;
         [Tooltip("켜면 FPS와 프레임 간격(ms)을 표시한다. 화면 주사율 기준이라 GPU 여유는 OVR Metrics Tool로 따로 본다.")]
         [SerializeField] private bool showFps;
 
         private int crunchCount;
+        private readonly int[] crunchPerFinger = new int[WaxBallStateMachine.FingerCount];
         private readonly System.Collections.Generic.Queue<float> crunchTimes = new System.Collections.Generic.Queue<float>();
         private string lastCrunchFinger = "-";
         private float lastCrunchStrength;
@@ -58,6 +62,7 @@ namespace Interaction
         {
             if (next != WaxBallState.Idle || prev < WaxBallState.Cracked) return;
             crunchCount = 0;
+            System.Array.Clear(crunchPerFinger, 0, crunchPerFinger.Length);
             crunchTimes.Clear();
             lastCrunchFinger = "-";
             lastCrunchStrength = 0f;
@@ -66,6 +71,7 @@ namespace Interaction
         private void HandleCrunched(WaxFinger finger, float strength)
         {
             crunchCount++;
+            crunchPerFinger[(int)finger]++;
             crunchTimes.Enqueue(Time.unscaledTime);
             lastCrunchFinger = finger.ToString();
             lastCrunchStrength = strength;
@@ -104,9 +110,10 @@ namespace Interaction
         // 공 중심: 모드, 쥐고 있는 손가락 수(0이면 안 쥔 것), 진짜 중심을 아는 시험 씬에서는 추정 오차(mm)와 중심을 거른 프레임 수.
         private string BallText()
         {
-            string hold = estimator.Holding ? $"hold {estimator.HoldingTipCount}{(estimator.Frozen ? " frozen" : "")}" : "no hold";
+            string hold = estimator.Holding ? $"hold {estimator.HoldingTipCount}{(estimator.Frozen ? " frozen" : "")}{(estimator.ThumbExcluded ? " no-thumb" : "")}" : "no hold";
+            string anchor = estimator.Mode == BallCenterEstimator.PlacementMode.WristAnchored ? (estimator.HasAnchor ? ", anchored" : ", NO anchor") : "";
             string error = estimator.ErrorMeters >= 0f ? $", err {estimator.ErrorMeters * 1000f:0.0} mm" : "";
-            return $"\nBall: {estimator.Mode}, {hold}{error}, rej {estimator.RejectedCount}";
+            return $"Ball: {estimator.Mode}{anchor}, {hold}{error}, rej {estimator.RejectedCount}";
         }
 
         private static string Confidence(FingertipSample sample)
@@ -121,10 +128,21 @@ namespace Interaction
             return $"{Vector3.Distance(a.worldPosition, b.worldPosition) * 100f:0.0}";
         }
 
+        // 위쪽은 한눈에 봐야 하는 줄(상태, Crunch, 세기, 굽힘, 캘리브레이션, 공 위치, FPS), 아래쪽은 자세한 진단 줄이다.
         private void Update()
         {
             while (crunchTimes.Count > 0 && Time.unscaledTime - crunchTimes.Peek() > 1f) crunchTimes.Dequeue();
-            string text = $"State: {stateMachine.State}\nGrip: {stateMachine.Grip:0.00}\nMix: {stateMachine.MixProgress:P0}\nCrunch: {crunchCount} ({lastCrunchFinger}, {lastCrunchStrength:0.00}), {crunchTimes.Count}/s";
+            string text = $"State: {stateMachine.State}{(stateMachine.AwaitingRelease ? " (release to restart)" : "")}\nGrip: {stateMachine.Grip:0.00}  Mix: {stateMachine.MixProgress:P0}\nCrunch: {crunchCount} (T {crunchPerFinger[0]} I {crunchPerFinger[1]} M {crunchPerFinger[2]}), {crunchTimes.Count}/s";
+
+            if (adapter != null) text += "\n" + adapter.PressureText + "\n" + adapter.StatusText;
+            if (estimator != null) text += "\n" + BallText();
+
+            if (showFps)
+            {
+                smoothedFrameTime = Mathf.Lerp(smoothedFrameTime, Time.unscaledDeltaTime, 0.05f);
+                text += $"\nFPS: {1f / smoothedFrameTime:0} ({smoothedFrameTime * 1000f:0.0} ms)";
+            }
+            if (recorder != null) text += "\n" + recorder.StatusText;
 
             if (damage != null)
             {
@@ -135,17 +153,21 @@ namespace Interaction
 
             if (fingertips != null) text += HandText();
             if (filtered != null) text += FilterText();
-            if (estimator != null) text += BallText();
-            if (adapter != null) text += "\n" + adapter.PressureText + "\n" + adapter.StatusText;
-            if (recorder != null) text += "\n" + recorder.StatusText;
-
-            if (showFps)
-            {
-                smoothedFrameTime = Mathf.Lerp(smoothedFrameTime, Time.unscaledDeltaTime, 0.05f);
-                text += $"\nFPS: {1f / smoothedFrameTime:0} ({smoothedFrameTime * 1000f:0.0} ms)";
-            }
 
             label.text = text;
+            FitBackground();
+        }
+
+        private void FitBackground()
+        {
+            if (background == null) return;
+            var labelRect = (RectTransform)label.transform;
+            Vector2 size = label.GetPreferredValues(label.text, labelRect.rect.width, 0f);
+            background.anchorMin = labelRect.anchorMin;
+            background.anchorMax = labelRect.anchorMax;
+            background.pivot = labelRect.pivot;
+            background.anchoredPosition = labelRect.anchoredPosition + new Vector2(-backgroundPadding, backgroundPadding);
+            background.sizeDelta = new Vector2(Mathf.Min(size.x, labelRect.rect.width) + backgroundPadding * 2f, size.y + backgroundPadding * 2f);
         }
     }
 }

@@ -207,6 +207,12 @@ public static class WaxBallQuestSceneBuilder
         ringSerialized.ApplyModifiedProperties();
         WaxBallDevSceneBuilder.SetRef(gesture, "calibrateRing", calibrateRing);
         UnityEditor.Events.UnityEventTools.AddPersistentListener(gesture.OnCalibrate, adapter.StartCalibration);
+
+        // 공 위치는 손목 기준으로 따라가게 한다. 캘리브레이션의 "가볍게 쥐기"가 끝날 때와 리셋 핀치 때 지금 쥔 자리를 손목 기준으로 저장한다.
+        var estimatorSerialized = new SerializedObject(estimator);
+        estimatorSerialized.FindProperty("mode").enumValueIndex = (int)BallCenterEstimator.PlacementMode.WristAnchored;
+        estimatorSerialized.ApplyModifiedProperties();
+        UnityEditor.Events.UnityEventTools.AddPersistentListener(gesture.OnReset, estimator.CaptureWristAnchor);
         return tracker;
     }
 
@@ -277,7 +283,7 @@ public static class WaxBallQuestSceneBuilder
         // 밝은 방에서도 읽히도록 반투명한 검은 배경을 깐다.
         var background = new GameObject("Background", typeof(Image));
         background.transform.SetParent(canvasRect, false);
-        background.GetComponent<Image>().color = new Color(0f, 0f, 0f, 0.55f);
+        background.GetComponent<Image>().color = new Color(0f, 0f, 0f, 0.75f);
         Stretch((RectTransform)background.transform, 0f);
 
         var labelGo = new GameObject("Label", typeof(TextMeshProUGUI));

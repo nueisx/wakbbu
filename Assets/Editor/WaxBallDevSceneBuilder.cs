@@ -98,6 +98,7 @@ public static class WaxBallDevSceneBuilder
         SetRef(debugText, "stateMachine", machine);
         SetRef(debugText, "label", label);
         SetRef(debugText, "damage", damage);
+        EnsureLabelBackground(label, debugText);
 
         PlaceCamera(ball.transform.position);
 
@@ -191,5 +192,19 @@ public static class WaxBallDevSceneBuilder
         var so = new SerializedObject(target);
         so.FindProperty(field).objectReferenceValue = value;
         so.ApplyModifiedProperties();
+    }
+    /// <summary>디버그 글자 뒤에 반투명 검은 배경을 깐다(하늘 같은 밝은 배경에서도 읽히게). 이미 있으면 다시 만들지 않는다.</summary>
+    public static void EnsureLabelBackground(TextMeshProUGUI label, WaxBallStateDebugText debugText)
+    {
+        var parent = label.transform.parent;
+        var existing = parent.Find("StateLabelBackground");
+        GameObject background = existing != null ? existing.gameObject : new GameObject("StateLabelBackground", typeof(Image));
+        if (existing == null) background.transform.SetParent(parent, false);
+        background.GetComponent<Image>().color = new Color(0f, 0f, 0f, 0.65f);
+        background.GetComponent<Image>().raycastTarget = false;
+
+        // 글자보다 먼저 그려져야 하므로 글자 바로 앞에 둔다.
+        background.transform.SetSiblingIndex(label.transform.GetSiblingIndex());
+        SetRef(debugText, "background", background.GetComponent<RectTransform>());
     }
 }

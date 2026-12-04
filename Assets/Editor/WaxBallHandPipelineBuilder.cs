@@ -97,6 +97,10 @@ public static class WaxBallHandPipelineBuilder
         ringSerialized.ApplyModifiedProperties();
         UnityEventTools.AddPersistentListener(gesture.OnCalibrate, adapter.StartCalibration);
 
+        // 공 위치는 손목 기준으로 따라가게 한다. 캘리브레이션의 "가볍게 쥐기"가 끝날 때와 리셋 핀치 때 지금 쥔 자리를 손목 기준으로 저장한다.
+        SetEnum(estimator, "mode", (int)BallCenterEstimator.PlacementMode.WristAnchored);
+        UnityEventTools.AddPersistentListener(gesture.OnReset, estimator.CaptureWristAnchor);
+
         EnlargeDebugLabel();
 
         EditorSceneManager.MarkSceneDirty(root.scene);
@@ -133,7 +137,16 @@ public static class WaxBallHandPipelineBuilder
         {
             if (label.name != "StateLabel") continue;
             ((RectTransform)label.transform).sizeDelta = new Vector2(500f, 560f);
+            var debugText = label.GetComponent<WaxBallStateDebugText>();
+            if (debugText != null) WaxBallDevSceneBuilder.EnsureLabelBackground(label, debugText);
         }
+    }
+
+    private static void SetEnum(Object target, string field, int value)
+    {
+        var so = new SerializedObject(target);
+        so.FindProperty(field).enumValueIndex = value;
+        so.ApplyModifiedProperties();
     }
 
     private static void SetBool(Object target, string field, bool value)
