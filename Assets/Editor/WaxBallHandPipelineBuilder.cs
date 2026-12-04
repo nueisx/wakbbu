@@ -97,9 +97,8 @@ public static class WaxBallHandPipelineBuilder
         ringSerialized.ApplyModifiedProperties();
         UnityEventTools.AddPersistentListener(gesture.OnCalibrate, adapter.StartCalibration);
 
-        // 공 위치는 손목 기준으로 따라가게 한다. 캘리브레이션의 "가볍게 쥐기"가 끝날 때와 리셋 핀치 때 지금 쥔 자리를 손목 기준으로 저장한다.
+        // 공 위치는 손목 기준으로 따라가게 한다. 캘리브레이션의 "가볍게 쥐기"가 끝날 때와 리셋할 때(estimator가 BallReset을 구독) 지금 쥔 자리를 손목 기준으로 저장한다.
         SetEnum(estimator, "mode", (int)BallCenterEstimator.PlacementMode.WristAnchored);
-        UnityEventTools.AddPersistentListener(gesture.OnReset, estimator.CaptureWristAnchor);
 
         EnlargeDebugLabel();
 

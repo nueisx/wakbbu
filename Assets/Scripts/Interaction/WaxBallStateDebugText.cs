@@ -27,6 +27,7 @@ namespace Interaction
         [Tooltip("켜면 FPS와 프레임 간격(ms)을 표시한다. 화면 주사율 기준이라 GPU 여유는 OVR Metrics Tool로 따로 본다.")]
         [SerializeField] private bool showFps;
 
+        private WaxBallContacts contacts;
         private int crunchCount;
         private readonly int[] crunchPerFinger = new int[WaxBallStateMachine.FingerCount];
         private readonly System.Collections.Generic.Queue<float> crunchTimes = new System.Collections.Generic.Queue<float>();
@@ -38,6 +39,7 @@ namespace Interaction
         {
             // 연결이 빠져 있어도 같은 공의 WaxBallDamage를 찾아 파손 줄을 표시한다.
             if (damage == null && stateMachine != null) damage = stateMachine.GetComponent<WaxBallDamage>();
+            if (stateMachine != null) contacts = stateMachine.GetComponent<WaxBallContacts>();
             if (fingertips == null) fingertips = FindObjectOfType<QuestHandFingertips>();
             if (filtered == null) filtered = FindObjectOfType<FilteredFingertips>();
             if (recorder == null) recorder = FindObjectOfType<FingertipRecorder>();
@@ -132,7 +134,7 @@ namespace Interaction
         private void Update()
         {
             while (crunchTimes.Count > 0 && Time.unscaledTime - crunchTimes.Peek() > 1f) crunchTimes.Dequeue();
-            string text = $"State: {stateMachine.State}{(stateMachine.AwaitingRelease ? " (release to restart)" : "")}\nGrip: {stateMachine.Grip:0.00}  Mix: {stateMachine.MixProgress:P0}\nCrunch: {crunchCount} (T {crunchPerFinger[0]} I {crunchPerFinger[1]} M {crunchPerFinger[2]}), {crunchTimes.Count}/s";
+            string text = $"State: {stateMachine.State}{(stateMachine.AwaitingRelease ? " (release to restart)" : "")}\nGrip: {stateMachine.Grip:0.00}  Mix: {stateMachine.MixProgress:P0}\nCrunch: {crunchCount} (T {crunchPerFinger[0]} I {crunchPerFinger[1]} M {crunchPerFinger[2]}), {crunchTimes.Count}/s{CrunchProgressText()}";
 
             if (adapter != null) text += "\n" + adapter.PressureText + "\n" + adapter.StatusText;
             if (estimator != null) text += "\n" + BallText();
@@ -156,6 +158,20 @@ namespace Interaction
 
             label.text = text;
             FitBackground();
+        }
+
+        // Crunch 진행도(1이 되면 터진다)와 접촉 여부. Broken에서 횟수가 안 늘 때 세기가 안 변하는지(진행도가 그대로) 접촉이 없는지(-)를 구분한다.
+        private string CrunchProgressText()
+        {
+            if (stateMachine.State != WaxBallState.Broken) return "";
+            string text = "\nCrunch acc:";
+            for (int i = 0; i < WaxBallStateMachine.FingerCount; i++)
+            {
+                var finger = (WaxFinger)i;
+                bool touching = contacts != null && contacts.TryGetContact(finger, out _);
+                text += $" {finger.ToString()[0]} {stateMachine.GetCrunchProgress(finger):0.00}{(touching ? "" : "(-)")}";
+            }
+            return text;
         }
 
         private void FitBackground()

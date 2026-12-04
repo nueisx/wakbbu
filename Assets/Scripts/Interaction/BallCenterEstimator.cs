@@ -31,6 +31,8 @@ namespace Interaction
         [Tooltip("가상 공(WaxBall 오브젝트).")]
         [SerializeField] private Transform ball;
         [SerializeField] private PlacementMode mode = PlacementMode.FollowHand;
+        [Tooltip("리셋(ResetBall)하는 순간에 지금 쥔 자리를 손목 기준 공 위치로 저장하려고 구독한다. 비워 두면 같은 공에서 자동으로 찾는다.")]
+        [SerializeField] private WaxBallStateMachine stateMachine;
         [Tooltip("에디터 시험용. 진짜 공 중심을 아는 오브젝트(가짜 손의 중심)를 넣으면 추정 오차를 디버그 텍스트에 보여 준다.")]
         [SerializeField] private Transform truthCenter;
 
@@ -109,7 +111,21 @@ namespace Interaction
         {
             sourceInterface = source as IFingertipSource;
             if (sourceInterface == null) Debug.LogError("BallCenterEstimator: source가 IFingertipSource가 아니다.", this);
+            if (stateMachine == null && ball != null) stateMachine = ball.GetComponent<WaxBallStateMachine>();
         }
+
+        // 리셋하는 순간 공을 쥐고 있으면 그 자리를 손목 기준으로 저장한다(캘리브레이션과 별개). 쥐고 있지 않으면 저장하지 않고 이전 앵커를 둔다.
+        private void OnEnable()
+        {
+            if (stateMachine != null) stateMachine.BallReset += OnBallReset;
+        }
+
+        private void OnDisable()
+        {
+            if (stateMachine != null) stateMachine.BallReset -= OnBallReset;
+        }
+
+        private void OnBallReset() => TryCaptureWristAnchor();
 
         // FilteredFingertips가 이번 프레임 값을 갱신한 뒤에 돌도록 실행 순서를 뒤로 했다.
         private void LateUpdate()

@@ -56,6 +56,9 @@ namespace WaxBall
         /// </summary>
         public event Action<WaxFinger, float> Crunched;
 
+        /// <summary>ResetBall()이 불릴 때마다(이미 Idle이어도) 발생한다. 리셋하는 순간에 하는 일(손목 기준 공 위치 저장 등)을 붙이는 용도.</summary>
+        public event Action BallReset;
+
         private readonly float[] fingerPressure = new float[FingerCount];
         private readonly float[] fingerTime = new float[FingerCount];
         private readonly float[] fingerSpeed = new float[FingerCount];
@@ -194,7 +197,11 @@ namespace WaxBall
                 fingerSkipDelta[i] = false;
             }
             ChangeState(WaxBallState.Idle);
+            BallReset?.Invoke();
         }
+
+        /// <summary>손가락의 Crunch 진행도. 1이 되면 Crunched가 발생하고 다시 0부터 쌓인다(세기가 변한 양을 crunchGripStep으로 나눈 값). Broken에서만 쌓인다.</summary>
+        public float GetCrunchProgress(WaxFinger finger) => fingerCrunchAccumulated[(int)finger] / crunchGripStep;
 
         private void Evaluate()
         {
