@@ -122,6 +122,9 @@ namespace WaxBall
             contact = default;
             int i = (int)finger;
             if (i < 0 || i >= MaxContacts) return false;
+
+            // 쥔 채로 리셋한 직후에는 손을 풀 때까지 접촉이 없는 것으로 본다(바로 다시 깨지지 않게).
+            if (stateMachine != null && stateMachine.AwaitingRelease) return false;
             contact = contacts[i];
             return contact.active;
         }
