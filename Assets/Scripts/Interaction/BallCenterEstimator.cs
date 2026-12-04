@@ -17,7 +17,12 @@ namespace Interaction
             /// <summary>가상 공은 제자리에 둔다. 접촉점은 추정한 중심 기준으로 공 주변에 옮겨서 넣는다.</summary>
             Fixed,
             /// <summary>쥐고 있는 동안 가상 공을 추정한 중심으로 옮기고, 놓아도 손에 붙은 채로 따라간다.</summary>
-            FollowHand
+            FollowHand,
+            /// <summary>
+            /// 공을 편하게 쥔 자리의 중심을 손목 좌표계로 한 번 저장해 두고(CaptureWristAnchor), 이후 가상 공은 손가락 끝이 아니라 손목을 따라 움직인다.
+            /// 손가락이 가려져 엉뚱한 곳에 찍혀도 공이 흔들리지 않는다. 저장하기 전에는 FollowHand처럼 손가락 끝으로 구한 중심을 쓴다.
+            /// </summary>
+            WristAnchored
         }
 
         [SerializeField] private WaxBallTuning tuning;
@@ -34,11 +39,15 @@ namespace Interaction
         private IFingertipSource sourceInterface;
         private readonly FingertipFilter centerFilter = new FingertipFilter();
         private readonly Vector3[] points = new Vector3[WaxBallStateMachine.FingerCount];
+        private readonly Vector3[] tipPositions = new Vector3[WaxBallStateMachine.FingerCount];
+        private readonly bool[] hasTip = new bool[WaxBallStateMachine.FingerCount];
         private bool haveCenter;
         private bool wasHolding;
         private int lastTipCount;
         private float spreadReference;
         private int frozenShiftRun;
+        private bool hasAnchor;
+        private Vector3 anchorLocal;
 
         /// <summary>추정한(평균한) 공 중심(월드). HasCenter일 때만 의미가 있다.</summary>
         public Vector3 Center { get; private set; }
@@ -55,6 +64,12 @@ namespace Interaction
         /// <summary>쥐고 있지만 공이 눌려 중심 갱신을 멈춘 상태(마지막 중심을 유지 중).</summary>
         public bool Frozen { get; private set; }
 
+        /// <summary>손목 기준 공 위치(앵커)가 저장되어 있는가.</summary>
+        public bool HasAnchor => hasAnchor;
+
+        /// <summary>이번 프레임에 엄지가 검지나 중지에 너무 붙어 있어서 중심 계산에서 뺐는가.</summary>
+        public bool ThumbExcluded { get; private set; }
+
         /// <summary>진짜 중심(truthCenter)과의 거리(m). 지정하지 않았으면 음수.</summary>
         public float ErrorMeters { get; private set; } = -1f;
 
@@ -62,6 +77,23 @@ namespace Interaction
         public int RejectedCount => centerFilter.RejectedTotal;
 
         public PlacementMode Mode { get => mode; set => mode = value; }
+
+        /// <summary>
+        /// 지금 쥐고 있는 자리의 공 중심을 손목 기준 위치(앵커)로 저장한다. 쥐고 있고 중심이 있을 때만 저장되고, 아니면 false.
+        /// 캘리브레이션의 "가볍게 쥐기" 단계가 끝날 때와 왼손 핀치 리셋 때 부른다.
+        /// </summary>
+        public bool TryCaptureWristAnchor()
+        {
+            if (!haveCenter || !Holding || ThumbExcluded) return false;
+            anchorLocal = centerFilter.Position;
+            hasAnchor = true;
+            return true;
+        }
+
+        /// <summary>UnityEvent에 연결하는 용도(반환값 없음).</summary>
+        public void CaptureWristAnchor() => TryCaptureWristAnchor();
+
+        public void ClearWristAnchor() => hasAnchor = false;
 
         /// <summary>
         /// 손가락 끝 월드 위치를 "가상 공 기준 위치"로 옮긴다. FollowHand에서는 공이 추정 중심에 있으므로 그대로이고,
@@ -86,6 +118,7 @@ namespace Interaction
 
             Holding = false;
             Frozen = false;
+            ThumbExcluded = false;
             HoldingTipCount = 0;
 
             if (!sourceInterface.TryGetHandPose(out Vector3 wristPosition, out Quaternion wristRotation))
@@ -97,12 +130,28 @@ namespace Interaction
             var t = Tuning;
             float radius = t.ballDiameter * 0.5f + t.ballFingertipPadOffset;
 
-            int count = 0;
+            // 엄지가 검지나 중지에 너무 붙어 있으면(공에 가려진 엄지를 추정이 손가락 자리에 채운 경우) 엄지를 중심 계산에서 뺀다.
             for (int i = 0; i < WaxBallStateMachine.FingerCount; i++)
             {
-                if (sourceInterface.TryGetFingertip((WaxFinger)i, out FingertipSample sample) && sample.tracked)
-                    points[count++] = sample.worldPosition;
+                hasTip[i] = sourceInterface.TryGetFingertip((WaxFinger)i, out FingertipSample sample) && sample.tracked;
+                tipPositions[i] = hasTip[i] ? sample.worldPosition : default;
             }
+
+            float thumbMinGap = t.ballDiameter * t.ballThumbMinGapScale;
+            ThumbExcluded = false;
+            if (hasTip[(int)WaxFinger.Thumb])
+            {
+                for (int i = (int)WaxFinger.Index; i < WaxBallStateMachine.FingerCount; i++)
+                {
+                    if (hasTip[i] && Vector3.Distance(tipPositions[(int)WaxFinger.Thumb], tipPositions[i]) < thumbMinGap)
+                        ThumbExcluded = true;
+                }
+                if (ThumbExcluded) hasTip[(int)WaxFinger.Thumb] = false;
+            }
+
+            int count = 0;
+            for (int i = 0; i < WaxBallStateMachine.FingerCount; i++)
+                if (hasTip[i]) points[count++] = tipPositions[i];
 
             if (count >= 2 && WithinHoldSpan(points, count, 2f * radius * t.ballHoldSpanScale)
                 && BallCenterMath.TryEstimate(points[0], points[1], points[2], count, radius, wristPosition, out Vector3 raw, out float spread))
@@ -134,7 +183,12 @@ namespace Interaction
                 }
                 else frozenShiftRun = 0;
 
-                if (reliable)
+                // 엄지를 뺀 프레임은 손가락 두 개로는 중심이 모자라게 정해지므로, 이미 중심이 있으면 갱신하지 않고 유지한다.
+                if (ThumbExcluded && haveCenter)
+                {
+                    frozenShiftRun = 0;
+                }
+                else if (reliable)
                 {
                     centerFilter.Begin(local, Time.deltaTime, t.ballCenterMinCutoff, t.ballCenterBeta, t.ballCenterMaxSpeed);
                     centerFilter.Commit(centerFilter.SpeedSuspect, t.fingertipRejectFrames);
@@ -148,8 +202,9 @@ namespace Interaction
             // 쥐고 있지 않아도 마지막 중심은 손목에 붙어서 손과 함께 움직인다.
             if (haveCenter)
             {
-                Center = wristPosition + wristRotation * centerFilter.Position;
-                if (mode == PlacementMode.FollowHand && ball != null) ball.position = Center;
+                Vector3 local = mode == PlacementMode.WristAnchored && hasAnchor ? anchorLocal : centerFilter.Position;
+                Center = wristPosition + wristRotation * local;
+                if (mode != PlacementMode.Fixed && ball != null) ball.position = Center;
             }
 
             UpdateError();

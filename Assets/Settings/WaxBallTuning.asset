@@ -51,6 +51,7 @@ MonoBehaviour:
   fingertipRejectFrames: 6
   ballFingertipPadOffset: 0.008
   ballHoldSpanScale: 1.4
+  ballThumbMinGapScale: 0.5
   ballCenterMinCutoff: 1
   ballCenterBeta: 10
   ballCenterMaxSpeed: 1.5

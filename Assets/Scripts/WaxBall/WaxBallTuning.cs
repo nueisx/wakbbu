@@ -154,6 +154,9 @@ namespace WaxBall
         [Tooltip("중심 갱신을 멈춘 동안 새로 계산한 중심이 멈춘 중심에서 이 거리(m) 넘게 벗어나는 상태가 fingertipRejectFrames 넘게 이어지면, 눌림만으로는 설명이 안 되는 어긋남(잘못된 중심에 멈춘 경우)으로 보고 멈춤을 풀고 새 중심으로 다시 시작한다. 눌림 12mm의 밀림이 약 25mm라 그보다 크게 둔다.")]
         [Range(0.02f, 0.1f)] public float ballCenterFrozenMaxShift = 0.035f;
 
+        [Tooltip("엄지 끝이 검지나 중지 끝에서 (공 지름 × 이 값)보다 가까우면 가려진 엄지를 엉뚱한 자리에 추정한 것으로 보고 중심 계산에서 뺀다. 공을 쥔 엄지는 맞은편에 있어서 공 지름에 가까이 떨어진다.")]
+        [Range(0.2f, 0.9f)] public float ballThumbMinGapScale = 0.5f;
+
         [Tooltip("공 중심(손목 좌표계)의 느린 움직임 차단 주파수(Hz). 작을수록 여러 프레임을 길게 평균한다.")]
         [Min(0.1f)] public float ballCenterMinCutoff = 1f;
 

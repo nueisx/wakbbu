@@ -88,6 +88,7 @@ namespace Interaction
         private float holdLostTime;
         private string message = "";
         private float messageUntil;
+        private bool anchorCaptured;
 
         private bool UseCurl => pressureSource == PressureSource.FingerCurl;
         private Calibration ActiveCalibration => UseCurl ? curlCalibration : penetrationCalibration;
@@ -353,6 +354,9 @@ namespace Interaction
             if (phase == CalibrationPhase.Light)
             {
                 for (int i = 0; i < sums.Length; i++) lightMeasured[i] = sums[i] / sampleCount;
+
+                // 공을 편하게 쥔 이 자리를 공 위치(손목 기준)로 저장한다. 모드가 WristAnchored일 때 이후 공이 손목을 따라간다.
+                anchorCaptured = estimator.TryCaptureWristAnchor();
                 phase = CalibrationPhase.Firm;
                 BeginPhase();
                 return;
@@ -385,7 +389,7 @@ namespace Interaction
 
             float scale = UseCurl ? 100f : 1000f;
             string unit = UseCurl ? "x100" : "mm";
-            message = $"Cal: done, range {unit} T {(result.firm[0] - result.light[0]) * scale:0.0} I {(result.firm[1] - result.light[1]) * scale:0.0} M {(result.firm[2] - result.light[2]) * scale:0.0}";
+            message = $"Cal: done, range {unit} T {(result.firm[0] - result.light[0]) * scale:0.0} I {(result.firm[1] - result.light[1]) * scale:0.0} M {(result.firm[2] - result.light[2]) * scale:0.0}{(anchorCaptured ? ", ball anchored" : "")}";
             messageUntil = Time.time + MessageSeconds;
         }
 
