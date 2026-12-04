@@ -56,6 +56,9 @@ namespace WaxBall
         /// </summary>
         public event Action<WaxFinger, float> Crunched;
 
+        /// <summary>ResetBall()이 불릴 때마다(이미 Idle이어도) 발생한다. 리셋하는 순간에 하는 일(손목 기준 공 위치 저장 등)을 붙이는 용도.</summary>
+        public event Action BallReset;
+
         private readonly float[] fingerPressure = new float[FingerCount];
         private readonly float[] fingerTime = new float[FingerCount];
         private readonly float[] fingerSpeed = new float[FingerCount];
@@ -65,6 +68,15 @@ namespace WaxBall
 
         public WaxBallState State { get; private set; } = WaxBallState.Idle;
         public float Grip { get; private set; }
+
+        /// <summary>
+        /// 리셋한 뒤 입력 grip이 pressThreshold 아래로 한 번 내려가기 전까지 true. 공을 쥔 채로 리셋하면 다음 프레임에 바로 다시 깨지므로,
+        /// 이 동안은 들어오는 grip을 0으로 보고(상태는 Idle에 머문다) 접촉점 쪽(WaxBallContacts)도 접촉이 없는 것으로 돌려준다.
+        /// </summary>
+        public bool AwaitingRelease { get; private set; }
+
+        // 리셋 판단용: 마지막으로 들어온 입력 그대로의 grip(0~1)
+        private float lastInputGrip;
         public float KneadAccumulated { get; private set; }
 
         /// <summary>파손된 표면 비율(0~1). WaxBallDamage가 넘긴다. 한 번이라도 넘어오면(접촉점 씬) 섞임 판정이 면적 기준이 된다.</summary>
@@ -99,6 +111,12 @@ namespace WaxBall
         public void SetGrip(float grip)
         {
             grip = Mathf.Clamp01(grip);
+            lastInputGrip = grip;
+            if (AwaitingRelease)
+            {
+                if (grip < pressThreshold) AwaitingRelease = false;
+                else grip = 0f;
+            }
 
             // Broken 이후에는 grip 변화량을 누적해 섞임 진행도를 만든다.
             if (State >= WaxBallState.Broken)
@@ -164,6 +182,8 @@ namespace WaxBall
         /// <summary>어느 상태에서든 호출 가능, 횟수 제한 없음.</summary>
         public void ResetBall()
         {
+            // 쥔 채로 리셋하면 손을 풀 때까지(grip이 pressThreshold 아래로 내려갈 때까지) 다시 진행하지 않는다.
+            AwaitingRelease = lastInputGrip >= pressThreshold;
             Grip = 0f;
             KneadAccumulated = 0f;
             DamagedRatio = 0f;
@@ -177,7 +197,11 @@ namespace WaxBall
                 fingerSkipDelta[i] = false;
             }
             ChangeState(WaxBallState.Idle);
+            BallReset?.Invoke();
         }
+
+        /// <summary>손가락의 Crunch 진행도. 1이 되면 Crunched가 발생하고 다시 0부터 쌓인다(세기가 변한 양을 crunchGripStep으로 나눈 값). Broken에서만 쌓인다.</summary>
+        public float GetCrunchProgress(WaxFinger finger) => fingerCrunchAccumulated[(int)finger] / crunchGripStep;
 
         private void Evaluate()
         {

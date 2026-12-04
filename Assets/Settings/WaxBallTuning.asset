@@ -42,3 +42,38 @@ MonoBehaviour:
   mixFillStart: 0.85
   dentStrength: 0.5
   dentFollowSpeed: 12
+  ballDiameter: 0.06
+  fingertipMinCutoff: 1.5
+  fingertipBeta: 20
+  fingertipLowConfidenceScale: 0.5
+  fingertipMaxSpeed: 1.5
+  fingertipMinSeparation: 0.01
+  fingertipRejectFrames: 6
+  ballFingertipPadOffset: 0.008
+  ballHoldSpanScale: 1.4
+  ballThumbMinGapScale: 0.5
+  ballCenterMinCutoff: 1
+  ballCenterBeta: 10
+  ballCenterMaxSpeed: 1.5
+  pinchHoldSeconds: 1
+  ballCenterSqueezeTolerance: 0.96
+  ballCenterFrozenMaxShift: 0.035
+  pressureFullDepth: 0.012
+  pressureDeadZone: 0.002
+  pressureMinCutoff: 1.5
+  pressureBeta: 2
+  pressureChangeDeadband: 0.02
+  pressureMaxSlew: 12
+  contactMargin: 0.012
+  calibrationLightSeconds: 3
+  calibrationFirmSeconds: 3
+  calibrationMinRange: 0.004
+  curlDeadZone: 0.01
+  curlDefaultOpen: 0.2
+  curlDefaultLight: 0.45
+  curlDefaultFirm: 0.6
+  curlGripFraction: 0.5
+  curlContactMaxPenetration: 0.025
+  curlMinSpanScale: 0.6
+  calibrationOpenSeconds: 2
+  curlCalibrationMinRange: 0.03

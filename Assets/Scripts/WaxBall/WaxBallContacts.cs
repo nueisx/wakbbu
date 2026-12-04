@@ -36,6 +36,7 @@ namespace WaxBall
         [SerializeField] private GripAggregation aggregation = GripAggregation.Max;
 
         private readonly FingerContact[] contacts = new FingerContact[MaxContacts];
+        private bool drivingGrip;
 
         public WaxBallStateMachine StateMachine => stateMachine;
 
@@ -121,13 +122,29 @@ namespace WaxBall
             contact = default;
             int i = (int)finger;
             if (i < 0 || i >= MaxContacts) return false;
+
+            // 쥔 채로 리셋한 직후에는 손을 풀 때까지 접촉이 없는 것으로 본다(바로 다시 깨지지 않게).
+            if (stateMachine != null && stateMachine.AwaitingRelease) return false;
             contact = contacts[i];
             return contact.active;
         }
 
+        // Drive Grip은 접촉 중인 손가락이 있는 동안에만 grip을 넣고, 모두 떨어지는 프레임에 0을 한 번 넣는다.
+        // 접촉이 없을 때는 grip에 손대지 않아서 컨트롤러 트리거(QuestControllerInput) 같은 다른 grip 입력과 겹치지 않는다.
         private void Update()
         {
-            if (driveGrip && stateMachine != null) stateMachine.SetGrip(AggregatedPressure);
+            if (!driveGrip || stateMachine == null) return;
+
+            if (ActiveCount > 0)
+            {
+                stateMachine.SetGrip(AggregatedPressure);
+                drivingGrip = true;
+            }
+            else if (drivingGrip)
+            {
+                stateMachine.SetGrip(0f);
+                drivingGrip = false;
+            }
         }
     }
 }
