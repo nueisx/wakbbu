@@ -1,5 +1,6 @@
 using System.Collections;
 using UnityEngine;
+using WaxBall;
 using WeArt.Components;
 using WeArt.Core;
 using Texture = WeArt.Core.Texture;
@@ -15,7 +16,9 @@ namespace WaxHaptics
     public class WaxHapticsPlayer : MonoBehaviour
     {
         [Header("장갑")]
-        [SerializeField] private HandSideFlags handSide = HandSideFlags.Right;
+        [Tooltip("어느 손에 낀 장갑에 출력할지는 WaxBallTuning의 Ball Hand를 따른다. 설정 파일이 비어 있으면 아래 Hand Side를 쓴다.")]
+        [SerializeField] private WaxBallTuning tuning;
+        [SerializeField] private HandSideFlags handSide = HandSideFlags.Left;
         [Tooltip("비워 두면 실행할 때 손가락별 WeArtHapticObject를 자동으로 만든다")]
         [SerializeField] private WeArtHapticObject thumb;
         [SerializeField] private WeArtHapticObject index;
@@ -48,6 +51,7 @@ namespace WaxHaptics
 
         private void Awake()
         {
+            if (tuning != null) handSide = tuning.ballHand == BallHand.Left ? HandSideFlags.Left : HandSideFlags.Right;
             if (!thumb) thumb = CreateFinger("Haptic_Thumb", ActuationPointFlags.Thumb);
             if (!index) index = CreateFinger("Haptic_Index", ActuationPointFlags.Index);
             if (!middle) middle = CreateFinger("Haptic_Middle", ActuationPointFlags.Middle);

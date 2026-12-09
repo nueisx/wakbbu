@@ -95,6 +95,7 @@ public static class WaxBallDevSceneBuilder
         labelRect.anchoredPosition = new Vector2(20f, -20f);
         labelRect.sizeDelta = new Vector2(500f, 260f);
         var debugText = labelGo.AddComponent<WaxBallStateDebugText>();
+        SetRef(debugText, "tuning", WaxBallTuningTools.LoadOrCreate());
         SetRef(debugText, "stateMachine", machine);
         SetRef(debugText, "label", label);
         SetRef(debugText, "damage", damage);
