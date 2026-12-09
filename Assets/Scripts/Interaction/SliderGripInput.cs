@@ -12,10 +12,12 @@ namespace Interaction
         [SerializeField] private WaxBallStateMachine stateMachine;
         [SerializeField] private Slider gripSlider;
         [SerializeField] private KeyCode resetKey = KeyCode.R;
+        [Tooltip("끄면 Slider가 grip을 직접 넣지 않는다. 가짜 손(FakeFingertipSource)이 Slider를 손가락이 누르는 정도로 쓰고, grip은 접촉점 세기에서 나올 때 끈다.")]
+        [SerializeField] private bool driveGrip = true;
 
         private void OnEnable()
         {
-            gripSlider.onValueChanged.AddListener(stateMachine.SetGrip);
+            if (driveGrip) gripSlider.onValueChanged.AddListener(stateMachine.SetGrip);
         }
 
         private void OnDisable()

@@ -124,5 +124,120 @@ namespace WaxBall
 
         [Tooltip("오목한 정도가 grip을 따라가는 속도.")]
         [Min(1f)] public float dentFollowSpeed = 12f;
+
+        // ---- 핸드트래킹 ----
+        [Header("핸드트래킹: 공")]
+        [Tooltip("실물 스펀지 공의 지름(m). 가상 공의 지름과 같아야 한다. 스펀지 공을 고르는 중이라 임시로 7cm. 공 중심 계산(2b)에서 쓴다.")]
+        [Range(0.03f, 0.15f)] public float ballDiameter = 0.07f;
+
+        [Header("핸드트래킹: 손가락 끝 필터 (One Euro)")]
+        [Tooltip("손가락 끝이 느리게 움직일 때의 차단 주파수(Hz). 작을수록 가만히 있을 때 덜 떨리지만 따라오는 게 늦다.")]
+        [Min(0.1f)] public float fingertipMinCutoff = 1.5f;
+
+        [Tooltip("손가락 끝이 빠를수록 차단 주파수를 올리는 정도(Hz per m/s). 클수록 빠른 움직임을 지연 없이 따라간다.")]
+        [Min(0f)] public float fingertipBeta = 20f;
+
+        [Tooltip("손가락 신뢰도가 Low일 때 느린 움직임의 차단 주파수(fingertipMinCutoff)에 곱하는 값. 작을수록 더 강하게 부드럽게 한다.")]
+        [Range(0.05f, 1f)] public float fingertipLowConfidenceScale = 0.5f;
+
+        [Header("핸드트래킹: 공 중심 계산 (Follow Hand)")]
+        [Tooltip("손가락 끝 뼈가 공 표면에서 떨어져 있는 거리(m). 뼈 끝점은 손가락 살 안쪽에 있어서 공 표면에서 이만큼 바깥이다. 캘리브레이션(2c)으로 맞춘다.")]
+        [Range(0f, 0.03f)] public float ballFingertipPadOffset = 0.008f;
+
+        [Tooltip("세 손가락 끝 사이 거리가 (공 지름 + 보정) × 이 값보다 크면 공을 쥔 게 아니라고 본다(펴진 손에서 공이 튀지 않게).")]
+        [Range(1f, 2f)] public float ballHoldSpanScale = 1.4f;
+
+        [Tooltip("손가락 끝이 공을 눌러 안쪽으로 들어가면 세 점을 지나는 원이 작아지고 중심 추정이 손바닥 쪽으로 밀린다(눌림 1mm에 약 2mm). " +
+                 "이 원의 반지름이 쥐는 동안의 기준(가장 컸을 때)의 이 비율보다 작아지면 중심 갱신을 멈추고 마지막 중심을 유지한다. 1에 가까울수록 일찍 멈춘다.")]
+        [Range(0.7f, 1f)] public float ballCenterSqueezeTolerance = 0.96f;
+
+        [Tooltip("중심 갱신을 멈춘 동안 새로 계산한 중심이 멈춘 중심에서 이 거리(m) 넘게 벗어나는 상태가 fingertipRejectFrames 넘게 이어지면, 눌림만으로는 설명이 안 되는 어긋남(잘못된 중심에 멈춘 경우)으로 보고 멈춤을 풀고 새 중심으로 다시 시작한다. 눌림 12mm의 밀림이 약 25mm라 그보다 크게 둔다.")]
+        [Range(0.02f, 0.1f)] public float ballCenterFrozenMaxShift = 0.035f;
+
+        [Tooltip("엄지 끝이 검지나 중지 끝에서 (공 지름 × 이 값)보다 가까우면 가려진 엄지를 엉뚱한 자리에 추정한 것으로 보고 중심 계산에서 뺀다. 공을 쥔 엄지는 맞은편에 있어서 공 지름에 가까이 떨어진다.")]
+        [Range(0.2f, 0.9f)] public float ballThumbMinGapScale = 0.5f;
+
+        [Tooltip("공 중심(손목 좌표계)의 느린 움직임 차단 주파수(Hz). 작을수록 여러 프레임을 길게 평균한다.")]
+        [Min(0.1f)] public float ballCenterMinCutoff = 1f;
+
+        [Tooltip("공 중심이 빠를수록 차단 주파수를 올리는 정도(Hz per m/s).")]
+        [Min(0f)] public float ballCenterBeta = 10f;
+
+        [Tooltip("공 중심이 이 속도(m/s)를 넘게 움직인 프레임은 튄 값으로 보고 직전 위치를 유지한다.")]
+        [Min(0.1f)] public float ballCenterMaxSpeed = 1.5f;
+
+        [Header("핸드트래킹: 누르는 세기 (침투 깊이)")]
+        [Tooltip("캘리브레이션 전에 쓰는 기본값. 손가락 끝이 공 안쪽으로 이만큼(m) 들어가면 세기 1이다. 캘리브레이션을 하면 손가락마다 잰 값으로 바뀐다.")]
+        [Range(0.004f, 0.04f)] public float pressureFullDepth = 0.012f;
+
+        [Tooltip("침투가 이 깊이(m) 안이면 세기 0으로 본다. 위치 떨림이 세기로 새지 않게 하는 여유다.")]
+        [Range(0f, 0.01f)] public float pressureDeadZone = 0.002f;
+
+        [Tooltip("세기 필터의 느린 변화 차단 주파수(Hz). 작을수록 떨림이 덜 새지만 따라오는 게 늦다.")]
+        [Min(0.5f)] public float pressureMinCutoff = 1.5f;
+
+        [Tooltip("세기가 빨리 변할수록 차단 주파수를 올리는 정도. 클수록 빠르게 쥐는 것을 지연 없이 따라간다.")]
+        [Min(0f)] public float pressureBeta = 2f;
+
+        [Tooltip("세기가 이 값(0~1)보다 작게 바뀌면 무시한다. Crunch는 세기 변화량을 쌓아서 터지므로, 떨림이 쌓여 Crunch가 폭주하지 않게 한다.")]
+        [Range(0f, 0.1f)] public float pressureChangeDeadband = 0.02f;
+
+        [Tooltip("세기가 1초에 최대 이만큼(0~1) 바뀐다. 한 프레임짜리 값 튐이 세기를 확 올리지 못하게 한다.")]
+        [Min(1f)] public float pressureMaxSlew = 12f;
+
+        [Tooltip("손가락 끝이 공 표면(기준 반지름)에서 이 거리(m)보다 바깥에 있으면 공에 닿지 않은 것으로 본다(접촉점을 지운다).")]
+        [Range(0.002f, 0.04f)] public float contactMargin = 0.012f;
+
+        [Header("핸드트래킹: 캘리브레이션")]
+        [Tooltip("1단계(가볍게 쥐고 가만히)를 재는 시간(초).")]
+        [Min(1f)] public float calibrationLightSeconds = 3f;
+
+        [Tooltip("2단계(꽉 쥐고 가만히)를 재는 시간(초).")]
+        [Min(1f)] public float calibrationFirmSeconds = 3f;
+
+        [Tooltip("꽉 쥘 때와 가볍게 쥘 때의 침투 차이(m)가 이보다 작으면 실패로 보고 이전 값을 유지한다.")]
+        [Range(0.001f, 0.02f)] public float calibrationMinRange = 0.004f;
+
+        [Header("핸드트래킹: 굽힘 기준 세기")]
+        [Tooltip("굽힘값(0 = 편 손, 1 = 주먹)의 이 크기 안쪽 변화는 세기 0으로 본다. 굽힘 떨림이 세기로 새지 않게 하는 여유다.")]
+        [Range(0f, 0.1f)] public float curlDeadZone = 0.01f;
+
+        [Tooltip("캘리브레이션 전에 쓰는 굽힘값. 손을 편 상태.")]
+        [Range(0f, 1f)] public float curlDefaultOpen = 0.2f;
+
+        [Tooltip("캘리브레이션 전에 쓰는 굽힘값. 공을 가볍게 쥔 상태(세기 0). 사람마다 크게 달라서 캘리브레이션을 권한다. 값은 추정이다.")]
+        [Range(0f, 1f)] public float curlDefaultLight = 0.45f;
+
+        [Tooltip("캘리브레이션 전에 쓰는 굽힘값. 공을 꽉 쥔 상태(세기 1). 값은 추정이다.")]
+        [Range(0f, 1f)] public float curlDefaultFirm = 0.6f;
+
+        [Tooltip("손가락 굽힘이 (편 손 ~ 가볍게 쥠) 구간의 이 비율을 넘어야 그 손가락이 공을 쥐고 있다고 본다. 펴진 손가락이 세기를 내지 않게 한다.")]
+        [Range(0f, 1f)] public float curlGripFraction = 0.5f;
+
+        [Tooltip("굽힘값을 세기로 인정하는 손끝의 공 표면 안쪽 깊이 한계(m). 손끝이 공 표면에서 contactMargin보다 바깥이거나 이 깊이보다 안쪽(주먹 속)이면 허공에서 쥔 것으로 보고 세기를 지운다.")]
+        [Range(0.005f, 0.06f)] public float curlContactMaxPenetration = 0.025f;
+
+        [Tooltip("세 손끝 중 가장 먼 두 점의 거리가 공 지름의 이 비율보다 작으면(주먹) 공을 쥔 것이 아니라고 본다.")]
+        [Range(0.2f, 1f)] public float curlMinSpanScale = 0.6f;
+
+        [Tooltip("굽힘 캘리브레이션 0단계(손 펴고 가만히)를 재는 시간(초).")]
+        [Min(1f)] public float calibrationOpenSeconds = 2f;
+
+        [Tooltip("굽힘 캘리브레이션에서 꽉 쥘 때와 가볍게 쥘 때의 굽힘값 차이가 이보다 작으면 실패로 보고 이전 값을 유지한다.")]
+        [Range(0.005f, 0.2f)] public float curlCalibrationMinRange = 0.03f;
+
+        [Header("핸드트래킹: 왼손 핀치 제스처")]
+        [Tooltip("왼손 엄지-검지 핀치를 이 시간(초) 동안 누르고 있으면 리셋한다. 누르는 동안 진행 원이 채워진다.")]
+        [Min(0.2f)] public float pinchHoldSeconds = 1f;
+
+        [Header("핸드트래킹: 튀는 값 거르기")]
+        [Tooltip("손가락 끝이 손목 기준으로 한 프레임 사이에 1cm 넘게, 그리고 이 속도(m/s)를 넘게 움직인 프레임은 튄 값으로 보고 직전 위치를 유지한다(손 전체가 움직이는 것은 해당 없음). 한 프레임짜리 튐은 필터 앞의 중앙 값이 이미 없앤다.")]
+        [Min(0.5f)] public float fingertipMaxSpeed = 1.5f;
+
+        [Tooltip("두 손가락 끝이 이 거리(m)보다 가까우면 겹친 것으로 보고, 최근에 더 많이 움직인 쪽을 의심 값으로 거른다.")]
+        [Min(0f)] public float fingertipMinSeparation = 0.01f;
+
+        [Tooltip("의심 값이 이 프레임 수 넘게 계속되면 진짜 움직임으로 인정하고 새 위치에서 다시 시작한다(필터가 고착되지 않게).")]
+        [Range(1, 30)] public int fingertipRejectFrames = 6;
     }
 }

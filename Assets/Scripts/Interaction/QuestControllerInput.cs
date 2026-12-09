@@ -10,6 +10,8 @@ namespace Interaction
     public class QuestControllerInput : MonoBehaviour
     {
         [SerializeField] private WaxBallStateMachine stateMachine;
+        [Tooltip("손 추적 접촉점(WaxBallContacts). 접촉 중인 손가락이 있는 동안은 손이 grip을 넣으므로 트리거로 grip을 넣지 않는다. 비워 두면 항상 트리거를 쓴다.")]
+        [SerializeField] private WaxBallContacts contacts;
         [SerializeField] private OVRInput.Controller controller = OVRInput.Controller.RTouch;
         [Tooltip("오른손 컨트롤러의 A 버튼이 OVRInput.Button.One이다.")]
         [SerializeField] private OVRInput.Button resetButton = OVRInput.Button.One;
@@ -31,7 +33,8 @@ namespace Interaction
 
             if (waitingForRelease && trigger <= releaseThreshold) waitingForRelease = false;
 
-            stateMachine.SetGrip(waitingForRelease ? 0f : trigger);
+            bool handDrivesGrip = contacts != null && contacts.DriveGrip && contacts.ActiveCount > 0;
+            if (!handDrivesGrip) stateMachine.SetGrip(waitingForRelease ? 0f : trigger);
         }
     }
 }
