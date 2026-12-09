@@ -11,7 +11,8 @@ namespace WaxHaptics
 
     /// <summary>
     /// 왁뿌볼 햅틱 출력 담당. WEART SDK 호출은 전부 이 파일 안에서만 한다.
-    /// 상태 머신(WaxBall)은 모르고, "쥐는 힘 / 파삭 / 바삭 / 점토 / 정지"만 제공한다.
+    /// 흐름: 쥐는 순간부터 단단함(일정한 Force + "톡") → 세게 쥘수록 "틱..틱" 균열 조짐
+    ///       → 파삭(센 연타와 동시에 저항이 확 풀림 = 쑥 꺼짐) → 깨진 뒤 손가락별 바삭.
     /// </summary>
     public class WaxHapticsPlayer : MonoBehaviour
     {
@@ -24,30 +25,84 @@ namespace WaxHaptics
         [SerializeField] private WeArtHapticObject index;
         [SerializeField] private WeArtHapticObject middle;
 
-        [Header("쥐기: 껍질 저항 (Force)")]
+        [Header("① 쥐기 시작: 단단한 껍질")]
+        [Tooltip("껍질의 단단함. 쥐는 동안 이 힘으로 일정하게 버틴다")]
         [Range(0f, 1f)] public float shellMaxForce = 0.8f;
+        [Tooltip("이 grip부터 껍질에 닿은 것으로 본다 (팀 상태머신 Pressed 기준)")]
         [Range(0f, 1f)] public float pressStartGrip = 0.15f;
+        [Tooltip("끄면 껍질 저항(Force)을 안 쓰고 진짜 공의 저항에만 맡긴다")]
+        public bool useShellForce = true;
+        [Tooltip("껍질에 처음 닿을 때 한 번 \"톡\" (기본 꺼짐)")]
+        public bool useContactTick = false;
+        public TextureType contactTexture = TextureType.Click;
+        [Range(0f, 100f)] public float contactVolume = 60f;
+        [Range(0.02f, 0.2f)] public float contactSec = 0.04f;
 
-        [Header("파삭: 깨지는 순간")]
+        [Header("② 버티는 중: 균열 조짐 (틱..틱)")]
+        [Tooltip("기본 꺼짐. 켜면 깨지기 전 틱..틱 균열 조짐")]
+        public bool useCreak = false;
+        [Tooltip("이 grip부터 틱 소리가 나기 시작 (팀 상태머신 Cracked 기준)")]
+        [Range(0f, 1f)] public float crackStartGrip = 0.55f;
+        [Tooltip("깨지는 grip (팀 상태머신 Broken 기준). 여기 가까울수록 틱이 빨라짐")]
+        [Range(0f, 1f)] public float breakGrip = 0.85f;
+        public TextureType creakTexture = TextureType.SoftClick;
+        [Range(0f, 100f)] public float creakVolume = 40f;
+        [Range(0.02f, 0.2f)] public float creakSec = 0.03f;
+        [Tooltip("균열 시작할 때 틱 간격(초)")]
+        [Range(0.05f, 1f)] public float creakSlowInterval = 0.45f;
+        [Tooltip("깨지기 직전 틱 간격(초)")]
+        [Range(0.02f, 0.5f)] public float creakFastInterval = 0.08f;
+
+        [Header("③ 파삭: 깨지는 순간")]
         public TextureType breakTexture = TextureType.Click;
         [Range(0f, 100f)] public float breakVolume = 100f;
-        [Range(0.02f, 0.5f)] public float breakBurstSec = 0.08f;
+        [Tooltip("파삭 연타 횟수 (\"딱-딱-딱\")")]
+        [Range(1, 6)] public int breakPulseCount = 2;
+        [Tooltip("연타 한 번의 길이(초)")]
+        [Range(0.02f, 0.3f)] public float breakPulseSec = 0.08f;
+        [Tooltip("연타 사이 쉬는 시간(초)")]
+        [Range(0f, 0.2f)] public float breakGapSec = 0.03f;
+        [Tooltip("파삭과 동시에 저항을 0까지 빼는 시간(초). 짧을수록 '쑥' 꺼지는 느낌")]
+        [Range(0f, 1f)] public float forceReleaseSec = 0f;
 
-        [Header("바삭: 깨진 껍질 주무를 때")]
+        [Header("④ 섞이는 중: 주무를 때 (섞임 진행도 0→1에 따라 바뀜)")]
+        [Tooltip("막 깨졌을 때: 굵은 껍질 조각")]
         public TextureType crunchTexture = TextureType.CrushedRock;
+        [Tooltip("섞이는 중: 잘게 부서진 조각")]
+        public TextureType fineTexture = TextureType.Granite;
+        [Tooltip("거의 다 섞임: 말랑한 왁스")]
+        public TextureType softTexture = TextureType.ProfiledRubber;
+        [Tooltip("이 진행도부터 잘게 부서진 느낌")]
+        [Range(0f, 1f)] public float fineFrom = 0.35f;
+        [Tooltip("이 진행도부터 말랑한 느낌")]
+        [Range(0f, 1f)] public float softFrom = 0.75f;
         [Range(0f, 100f)] public float crunchMinVolume = 20f;
         [Range(0f, 100f)] public float crunchMaxVolume = 100f;
+        [Tooltip("다 섞였을 때 세기 배율 (처음 대비)")]
+        [Range(0f, 1f)] public float softVolumeScale = 0.3f;
+        [Tooltip("막 깨졌을 때 한 번 진동 길이(초)")]
         [Range(0.02f, 0.5f)] public float crunchBurstSec = 0.06f;
+        [Tooltip("다 섞였을 때 한 번 진동 길이(초) - 길수록 뭉개지는 느낌")]
+        [Range(0.02f, 0.5f)] public float softBurstSec = 0.12f;
+        [Tooltip("깨진 뒤 손끝에 남기는 약한 저항 (0이면 없음)")]
+        [Range(0f, 1f)] public float afterBreakForce = 0f;
 
-        [Header("다 섞인 뒤: 점토")]
+        [Header("⑤ 다 섞인 뒤: 점토")]
         public TextureType mixTexture = TextureType.ProfiledRubber;
         [Range(0f, 100f)] public float mixVolume = 30f;
 
         public float CurrentForce { get; private set; }
         public bool MixOn { get; private set; }
+        public bool Holding { get; private set; }
+        /// <summary>섞임 진행도 0(막 깨짐) ~ 1(다 섞임)</summary>
+        public float MixProgress { get; private set; }
+        public string MixStage => MixProgress >= 1f ? "MIXED" : MixProgress >= softFrom ? "SOFT" : MixProgress >= fineFrom ? "FINE" : "COARSE";
 
         private WeArtHapticObject[] _fingers;
         private readonly Coroutine[] _bursts = new Coroutine[3];
+        private Coroutine _breakRoutine;
+        private Coroutine _releaseRoutine;
+        private float _nextCreakTime;
 
         private void Awake()
         {
@@ -68,13 +123,34 @@ namespace WaxHaptics
             return h;
         }
 
-        // ---------- 쥐기 ----------
+        // ---------- ①② 쥐기 ----------
 
-        /// <summary>grip(0~1)에 맞춰 세 손가락 모두 껍질 저항을 준다.</summary>
+        /// <summary>
+        /// 깨지기 전 매 프레임 호출. grip(0~1)에 따라
+        /// 닿는 순간 "톡" + 일정한 단단함, 균열 구간에서는 점점 빨라지는 "틱".
+        /// </summary>
         public void SetPressByGrip(float grip)
         {
-            float t = grip < pressStartGrip ? 0f : Mathf.InverseLerp(pressStartGrip, 1f, grip);
-            SetForceAll(t * shellMaxForce);
+            bool holding = grip >= pressStartGrip;
+
+            if (holding && !Holding)
+            {
+                // 껍질에 처음 닿음: 바로 단단하게 + "톡"
+                if (useContactTick)
+                    for (int i = 0; i < 3; i++) StartBurst(i, contactTexture, contactVolume, contactSec);
+                _nextCreakTime = 0f;
+            }
+            Holding = holding;
+
+            SetForceAll(holding && useShellForce ? shellMaxForce : 0f);
+
+            if (holding && useCreak && grip >= crackStartGrip && Time.time >= _nextCreakTime)
+            {
+                float t = Mathf.InverseLerp(crackStartGrip, breakGrip, grip);
+                float interval = Mathf.Lerp(creakSlowInterval, creakFastInterval, t);
+                _nextCreakTime = Time.time + interval * Random.Range(0.7f, 1.3f);
+                StartBurst(Random.Range(0, 3), creakTexture, creakVolume, creakSec);
+            }
         }
 
         public void SetForceAll(float value)
@@ -91,20 +167,73 @@ namespace WaxHaptics
             }
         }
 
-        // ---------- 파삭 / 바삭 ----------
+        // ---------- ③ 파삭 ----------
 
-        /// <summary>깨지는 순간: 저항을 확 빼고 세 손가락에 짧은 클릭.</summary>
+        /// <summary>깨지는 순간: 센 연타와 동시에 저항을 확 뺀다 (버티던 게 쑥 꺼지는 느낌).</summary>
         public void PlayBreak()
         {
-            SetForceAll(0f);
-            for (int i = 0; i < 3; i++) StartBurst(i, breakTexture, breakVolume, breakBurstSec);
+            for (int i = 0; i < 3; i++)
+            {
+                if (_bursts[i] != null) StopCoroutine(_bursts[i]);
+                _bursts[i] = null;
+            }
+            if (_breakRoutine != null) StopCoroutine(_breakRoutine);
+            if (_releaseRoutine != null) StopCoroutine(_releaseRoutine);
+            Holding = false;
+            _releaseRoutine = StartCoroutine(ReleaseForce());
+            _breakRoutine = StartCoroutine(BreakRoutine());
         }
 
-        /// <summary>바삭: 해당 손가락만 짧게. strength(0~1)가 세기.</summary>
+        private IEnumerator ReleaseForce()
+        {
+            float start = CurrentForce;
+            if (forceReleaseSec > 0f && start > 0f)
+            {
+                for (float t = 0f; t < forceReleaseSec; t += Time.deltaTime)
+                {
+                    SetForceAll(Mathf.Lerp(start, 0f, t / forceReleaseSec));
+                    yield return null;
+                }
+            }
+            SetForceAll(0f);
+            _releaseRoutine = null;
+        }
+
+        private IEnumerator BreakRoutine()
+        {
+            for (int p = 0; p < breakPulseCount; p++)
+            {
+                foreach (var h in _fingers) SetTexture(h, true, breakTexture, breakVolume);
+                yield return new WaitForSeconds(breakPulseSec);
+                foreach (var h in _fingers) SetTexture(h, false, breakTexture, breakVolume);
+                if (p < breakPulseCount - 1 && breakGapSec > 0f) yield return new WaitForSeconds(breakGapSec);
+            }
+            if (MixOn) foreach (var h in _fingers) SetTexture(h, true, mixTexture, mixVolume);
+            _breakRoutine = null;
+        }
+
+        // ---------- ④ 바삭 ----------
+
+        /// <summary>섞임 진행도(0~1)를 갱신. 팀 상태머신의 MixProgress를 그대로 넣으면 된다.</summary>
+        public void SetMixProgress(float progress)
+        {
+            MixProgress = Mathf.Clamp01(progress);
+            if (afterBreakForce > 0f && _releaseRoutine == null && !Holding)
+                SetForceAll(afterBreakForce * (1f - 0.5f * MixProgress));
+        }
+
+        /// <summary>
+        /// 주무를 때 해당 손가락만 짧게. strength(0~1)가 세기.
+        /// 섞임 진행도에 따라 굵은 바삭 → 잘게 부서짐 → 말랑으로, 세기는 약해지고 길이는 길어진다.
+        /// </summary>
         public void PlayCrunch(HapticFinger finger, float strength)
         {
-            float vol = Mathf.Lerp(crunchMinVolume, crunchMaxVolume, Mathf.Clamp01(strength));
-            StartBurst((int)finger, crunchTexture, vol, crunchBurstSec);
+            float p = MixProgress;
+            TextureType type = p >= softFrom ? softTexture : p >= fineFrom ? fineTexture : crunchTexture;
+            float vol = Mathf.Lerp(crunchMinVolume, crunchMaxVolume, Mathf.Clamp01(strength))
+                        * Mathf.Lerp(1f, softVolumeScale, p);
+            float sec = Mathf.Lerp(crunchBurstSec, softBurstSec, p);
+            StartBurst((int)finger, type, vol, sec);
         }
 
         private void StartBurst(int i, TextureType type, float volume, float sec)
@@ -123,7 +252,7 @@ namespace WaxHaptics
             _bursts[i] = null;
         }
 
-        // ---------- 연속 진동 ----------
+        // ---------- ⑤ 연속 진동 ----------
 
         /// <summary>다 섞인 뒤 말랑한 점토 느낌을 켜고 끈다.</summary>
         public void SetMix(bool on)
@@ -147,11 +276,17 @@ namespace WaxHaptics
         /// <summary>모든 출력 정지 (리셋 때).</summary>
         public void StopAll()
         {
+            if (_breakRoutine != null) StopCoroutine(_breakRoutine);
+            if (_releaseRoutine != null) StopCoroutine(_releaseRoutine);
+            _breakRoutine = null;
+            _releaseRoutine = null;
             for (int i = 0; i < 3; i++)
             {
                 if (_bursts[i] != null) StopCoroutine(_bursts[i]);
                 _bursts[i] = null;
             }
+            Holding = false;
+            MixProgress = 0f;
             if (_fingers == null) return;
             SetForceAll(0f);
             StopTexture();
