@@ -25,6 +25,10 @@ namespace WaxHaptics
         [Tooltip("연결이 안 될 때 연결 버튼을 다시 누르는 간격(초).")]
         [SerializeField, Min(1f)] private float retrySeconds = 8f;
         [SerializeField] private bool autoConnectFirstDevice = true;
+        [Tooltip("WEART 캘리브레이션을 시작하는 오른손 컨트롤러 버튼. 손 인식과 상관없이 컨트롤러로 누른다. 기본: 오른쪽 스틱 누르기.")]
+        [SerializeField] private OVRInput.Button calibrateButton = OVRInput.Button.PrimaryThumbstick;
+        [Tooltip("비워 두면 같은 오브젝트에서 찾는다. 연결하면 손가락별 Closure 원본값을 표시한다.")]
+        [SerializeField] private WeArtFingerCurl curl;
 
         private const float CheckInterval = 0.5f;
         private const string RememberedDevicesFile = "RememberedDevices.txt";
@@ -33,19 +37,74 @@ namespace WaxHaptics
         private float firstSeenTime = -1f;
         private float lastTryTime = -999f;
         private string status = "Glove: waiting for controller";
+        private float calibrationStartTime = -1f;
+        private WeArtStatusTracker tracker;
 
-        public string DebugStatus => status;
+        // 장갑 줄은 디버그 텍스트 맨 위에 두 줄: 연결·WEART 상태, 손가락별 Closure 원본값.
+        public string DebugStatus => status + " | " + WeartStateText() + "\n" + ClosureText() + "\nCalibrate: " + ButtonName();
+        public bool ShowAtTop => true;
+
+        private string ButtonName()
+        {
+            switch (calibrateButton)
+            {
+                case OVRInput.Button.PrimaryThumbstick: return "press R-Stick click";
+                case OVRInput.Button.One: return "press R-A";
+                case OVRInput.Button.Two: return "press R-B";
+                case OVRInput.Button.PrimaryHandTrigger: return "press R-Grip";
+                default: return "press R-" + calibrateButton;
+            }
+        }
+
+        // IDLE / CALIBRATING / RUN은 SDK가 한 값으로 주지 않아서 캘리브레이션 시작 버튼과 IsCalibrated로 정한다. 괄호는 SDK 상태 추적기 값 그대로.
+        private string WeartStateText()
+        {
+            var controller = WeArtController.Instance;
+            if (controller == null) return "WEART: none";
+            string state = controller.IsCalibrated ? "RUN" : (calibrationStartTime >= 0f ? $"CALIBRATING {Time.unscaledTime - calibrationStartTime:0}s" : "IDLE");
+            if (tracker == null) tracker = FindObjectOfType<WeArtStatusTracker>(true);
+            string sdk = tracker != null ? tracker.CurrentStatus.ToString() : "no tracker";
+            return $"WEART: {state} (sdk {sdk})";
+        }
+
+        private string ClosureText()
+        {
+            if (curl == null) return "Closure raw: no WeArtFingerCurl";
+            return $"Closure raw: T {curl.RawClosure(0):0.000} I {curl.RawClosure(1):0.000} M {curl.RawClosure(2):0.000}";
+        }
 
         private WaxBallTuning Tuning => tuning != null ? tuning : WaxBallTuning.Default;
 
         /// <summary>공을 쥐는 손(장갑을 낀 손)을 WEART의 HandSide로 바꾼 것.</summary>
         public HandSide GloveHandSide => Tuning.ballHand == BallHand.Left ? HandSide.Left : HandSide.Right;
 
+        private void Awake()
+        {
+            if (curl == null) curl = GetComponent<WeArtFingerCurl>();
+        }
+
         private void Update()
         {
+            if (OVRInput.GetDown(calibrateButton, OVRInput.Controller.RTouch)) StartCalibration();
+            if (calibrationStartTime >= 0f && WeArtController.Instance != null && WeArtController.Instance.IsCalibrated) calibrationStartTime = -1f;
+
             if (Time.unscaledTime < nextCheck) return;
             nextCheck = Time.unscaledTime + CheckInterval;
             Check();
+        }
+
+        /// <summary>WEART 캘리브레이션을 시작한다(장갑이 연결되어 있어야 한다). 컨트롤러 버튼이나 Inspector 컨텍스트 메뉴로 부른다.</summary>
+        [ContextMenu("Start Calibration")]
+        public void StartCalibration()
+        {
+            var controller = WeArtController.Instance;
+            if (controller == null)
+            {
+                status = "Glove: no WeArtController in scene";
+                return;
+            }
+            controller.StartDeviceAndCalibration();
+            calibrationStartTime = Time.unscaledTime;
         }
 
         private void Check()

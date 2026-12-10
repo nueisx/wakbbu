@@ -145,11 +145,19 @@ namespace Interaction
         private void Update()
         {
             while (crunchTimes.Count > 0 && Time.unscaledTime - crunchTimes.Peek() > 1f) crunchTimes.Dequeue();
-            string text = $"State: {stateMachine.State}{(stateMachine.AwaitingRelease ? " (release to restart)" : "")}\nGrip: {stateMachine.Grip:0.00}  Mix: {stateMachine.MixProgress:P0}\nCrunch: {crunchCount} (T {crunchPerFinger[0]} I {crunchPerFinger[1]} M {crunchPerFinger[2]}), {crunchTimes.Count}/s{CrunchProgressText()}";
+            string text = "";
+            foreach (var status in extraStatus)
+            {
+                if (status.ShowAtTop) text += status.DebugStatus + "\n";
+            }
+            text += $"State: {stateMachine.State}{(stateMachine.AwaitingRelease ? " (release to restart)" : "")}\nGrip: {stateMachine.Grip:0.00}  Mix: {stateMachine.MixProgress:P0}\nCrunch: {crunchCount} (T {crunchPerFinger[0]} I {crunchPerFinger[1]} M {crunchPerFinger[2]}), {crunchTimes.Count}/s{CrunchProgressText()}";
 
             if (adapter != null) text += "\n" + adapter.PressureText + "\n" + adapter.StatusText;
             if (estimator != null) text += "\n" + BallText();
-            foreach (var status in extraStatus) text += "\n" + status.DebugStatus;
+            foreach (var status in extraStatus)
+            {
+                if (!status.ShowAtTop) text += "\n" + status.DebugStatus;
+            }
 
             if (showFps)
             {

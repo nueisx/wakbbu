@@ -49,6 +49,13 @@ namespace WaxHaptics
             return thimble;
         }
 
+        /// <summary>디버그용: SDK가 준 Closure.Value 그대로(자르지 않음, 캘리브레이션 여부와 상관없이).</summary>
+        public float RawClosure(int finger)
+        {
+            if (thimbles == null || finger < 0 || finger >= thimbles.Length || thimbles[finger] == null) return 0f;
+            return thimbles[finger].Closure.Value;
+        }
+
         private float Read(int i)
         {
             if (thimbles == null || i < 0 || i >= thimbles.Length || thimbles[i] == null) return 0f;
