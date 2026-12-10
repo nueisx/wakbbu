@@ -8,8 +8,8 @@ namespace WaxHaptics
     public class WaxBallHapticsAdapter : MonoBehaviour
     {
         [SerializeField] private WaxBallStateMachine stateMachine;
-        [Tooltip("다 섞인 뒤 점토 진동을 켤지")]
-        [SerializeField] private bool mixFeel = false; // 기본은 CLAUDE.md대로 Broken 이후 출력 끔
+        [Tooltip("다 섞인 뒤(Mixed) 말랑한 진동을 계속 켤지. Mixed에서는 Crunched가 오지 않으므로 이걸 켜야 5단계 촉감이 남는다.")]
+        [SerializeField] private bool mixFeel = false;
 
         private WaxHapticsPlayer _player;
 
@@ -50,9 +50,12 @@ namespace WaxHaptics
 
         private void Update()
         {
-            // 깨지기 전(Idle/Pressed/Cracked)에만 쥐는 만큼 껍질 저항
+            // 1~3) 깨지기 전(Idle/Pressed/Cracked): 쥐면 바로 딱딱한 껍질 저항, Broken 기준에서 파삭(StateChanged)
             if (stateMachine.State <= WaxBallState.Cracked)
                 _player.SetPressByGrip(stateMachine.Grip);
+            // 4~5) 깨진 뒤: 섞임 진행도에 따라 주무를 때 진동이 굵은 바삭 → 잘게 → 말랑으로 바뀐다(Crunched에서 재생)
+            else
+                _player.SetMixProgress(stateMachine.MixProgress);
         }
 
         private static HapticFinger ToHaptic(WaxFinger f) => f switch
