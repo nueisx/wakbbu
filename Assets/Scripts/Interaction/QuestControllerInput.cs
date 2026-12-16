@@ -28,7 +28,8 @@ namespace Interaction
         {
             float trigger = OVRInput.Get(OVRInput.Axis1D.PrimaryIndexTrigger, controller);
 
-            if (OVRInput.GetDown(resetButton, controller))
+            // 옆 그립을 누른 채 A는 소리 켜기/끄기라서 리셋하지 않는다.
+            if (OVRInput.GetDown(resetButton, controller) && !OVRInput.Get(OVRInput.Button.PrimaryHandTrigger, controller))
             {
                 stateMachine.ResetBall();
                 waitingForRelease = waitForReleaseAfterReset;
