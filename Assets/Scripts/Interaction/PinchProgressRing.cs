@@ -7,7 +7,7 @@ namespace Interaction
     /// <summary>
     /// 핀치를 길게 누르는 동안 채워지는 진행 원(월드 공간). 진행이 0이면 숨는다.
     /// 이미지 파일 없이 코드로 링 모양 스프라이트를 만든다. 항상 헤드셋 쪽을 본다.
-    /// anchor가 있으면 그 위치(예: 왼손) 위쪽에, 없으면 헤드셋 앞 왼쪽 위에 뜬다. 화면 문자열은 영어다.
+    /// anchor가 있으면 그 위치(예: 핀치하는 손) 위쪽에, 없으면 헤드셋 앞 왼쪽 위에 뜬다. 화면 문자열은 영어다.
     /// </summary>
     public class PinchProgressRing : MonoBehaviour
     {
@@ -24,6 +24,7 @@ namespace Interaction
 
         private static Sprite ringSprite;
 
+        private float offsetSign = 1f;
         private GameObject canvasObject;
         private Image fill;
         private float progress;
@@ -61,6 +62,13 @@ namespace Interaction
             canvasObject.SetActive(false);
         }
 
+        /// <summary>링이 따라다닐 위치를 바꾼다. mirrorX가 true이면 오프셋의 좌우를 뒤집는다(오른손 위에 띄울 때).</summary>
+        public void SetAnchor(Transform newAnchor, bool mirrorX)
+        {
+            anchor = newAnchor;
+            offsetSign = mirrorX ? -1f : 1f;
+        }
+
         /// <summary>진행(0~1)을 정한다. 0이면 숨긴다.</summary>
         public void SetProgress(float value)
         {
@@ -75,7 +83,7 @@ namespace Interaction
             Camera cam = Camera.main;
 
             Vector3 position;
-            if (anchor != null) position = anchor.position + anchorOffset;
+            if (anchor != null) position = anchor.position + new Vector3(anchorOffset.x * offsetSign, anchorOffset.y, anchorOffset.z);
             else if (cam != null) position = cam.transform.position + cam.transform.forward * 0.4f - cam.transform.right * 0.12f + cam.transform.up * 0.08f;
             else position = transform.position;
 

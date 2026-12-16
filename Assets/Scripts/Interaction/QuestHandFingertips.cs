@@ -8,15 +8,23 @@ namespace Interaction
     /// 읽기만 하고 WaxBallContacts에는 아직 아무것도 넣지 않는다(접촉점 변환은 다음 단계).
     /// 켜 두면 손가락 끝에 작은 구 표시(markers)를 띄운다. 신뢰도가 높으면 손가락 색(엄지 빨강, 검지 초록, 중지 파랑),
     /// 낮으면 회색이고, 추적이 끊기면 숨긴다.
-    /// OVRHand / OVRSkeleton은 씬 빌더가 오른손(또는 설정한 손) 쪽에서 연결한다.
+    /// OVRHand / OVRSkeleton은 씬 빌더가 양손을 연결하고, 읽는 손은 WaxBallTuning의 Ball Hand를 따른다.
     /// </summary>
     public class QuestHandFingertips : MonoBehaviour, IFingertipSource
     {
-        [SerializeField] private OVRHand hand;
-        [SerializeField] private OVRSkeleton skeleton;
+        [SerializeField] private WaxBallTuning tuning;
+        [Tooltip("양손을 다 연결한다. 어느 손을 읽을지는 WaxBallTuning의 Ball Hand가 정한다.")]
+        [SerializeField] private OVRHand leftHand;
+        [SerializeField] private OVRSkeleton leftSkeleton;
+        [SerializeField] private OVRHand rightHand;
+        [SerializeField] private OVRSkeleton rightSkeleton;
         [Tooltip("엄지, 검지, 중지 순서의 표시용 구. 비워 두면 표시하지 않는다.")]
         [SerializeField] private Transform[] markers = new Transform[WaxBallStateMachine.FingerCount];
         [SerializeField] private bool showMarkers = true;
+
+        private WaxBallTuning Tuning => tuning != null ? tuning : WaxBallTuning.Default;
+        private OVRHand hand => Tuning.ballHand == BallHand.Left ? leftHand : rightHand;
+        private OVRSkeleton skeleton => Tuning.ballHand == BallHand.Left ? leftSkeleton : rightSkeleton;
 
         private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
         private static readonly Color[] FingerColors = { new Color(1f, 0.25f, 0.2f), new Color(0.3f, 0.9f, 0.3f), new Color(0.3f, 0.5f, 1f) };

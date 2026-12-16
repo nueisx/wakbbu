@@ -7,6 +7,7 @@ namespace Interaction
     /// <summary>현재 상태, grip, 섞임 진행도 등을 표시하는 디버그용 텍스트. 화면 UI 문자열은 영어로 쓴다.</summary>
     public class WaxBallStateDebugText : MonoBehaviour
     {
+        [SerializeField] private WaxBallTuning tuning;
         [SerializeField] private WaxBallStateMachine stateMachine;
         [SerializeField] private TMP_Text label;
         [Tooltip("선택 사항. 비워 두면 같은 공에서 자동으로 찾는다. 연결하면 파손 흔적 수와 균열이 붙은 손가락을 표시한다.")]
@@ -28,6 +29,8 @@ namespace Interaction
         [SerializeField] private bool showFps;
 
         private WaxBallContacts contacts;
+        private IDebugStatus[] extraStatus = new IDebugStatus[0];
+        private WaxBallTuning Tuning => tuning != null ? tuning : WaxBallTuning.Default;
         private int crunchCount;
         private readonly int[] crunchPerFinger = new int[WaxBallStateMachine.FingerCount];
         private readonly System.Collections.Generic.Queue<float> crunchTimes = new System.Collections.Generic.Queue<float>();
@@ -45,6 +48,14 @@ namespace Interaction
             if (recorder == null) recorder = FindObjectOfType<FingertipRecorder>();
             if (estimator == null) estimator = FindObjectOfType<BallCenterEstimator>();
             if (adapter == null) adapter = FindObjectOfType<HandContactAdapter>();
+
+            // 장갑 연결 상태처럼 다른 컴포넌트가 한 줄 보여 주고 싶은 것을 모은다.
+            var found = new System.Collections.Generic.List<IDebugStatus>();
+            foreach (var behaviour in FindObjectsOfType<MonoBehaviour>())
+            {
+                if (behaviour is IDebugStatus status) found.Add(status);
+            }
+            extraStatus = found.ToArray();
         }
 
         private void OnEnable()
@@ -89,7 +100,7 @@ namespace Interaction
             fingertips.TryGetFingertip(WaxFinger.Middle, out FingertipSample middle);
 
             string hand = fingertips.HandTracked ? $"tracked, {(fingertips.HandHighConfidence ? "High" : "Low")}" : "lost";
-            string text = $"\nHand: {hand}\nTips: T {Confidence(thumb)}  I {Confidence(index)}  M {Confidence(middle)}";
+            string text = $"\nHand: {Tuning.ballHand} {hand}\nTips: T {Confidence(thumb)}  I {Confidence(index)}  M {Confidence(middle)}";
 
             if (filtered == null)
                 return text + $"\nGap: T-I {Gap(thumb, index)} cm, T-M {Gap(thumb, middle)} cm";
@@ -134,10 +145,19 @@ namespace Interaction
         private void Update()
         {
             while (crunchTimes.Count > 0 && Time.unscaledTime - crunchTimes.Peek() > 1f) crunchTimes.Dequeue();
-            string text = $"State: {stateMachine.State}{(stateMachine.AwaitingRelease ? " (release to restart)" : "")}\nGrip: {stateMachine.Grip:0.00}  Mix: {stateMachine.MixProgress:P0}\nCrunch: {crunchCount} (T {crunchPerFinger[0]} I {crunchPerFinger[1]} M {crunchPerFinger[2]}), {crunchTimes.Count}/s{CrunchProgressText()}";
+            string text = "";
+            foreach (var status in extraStatus)
+            {
+                if (status.ShowAtTop) text += status.DebugStatus + "\n";
+            }
+            text += $"State: {stateMachine.State}{(stateMachine.AwaitingRelease ? " (release to restart)" : "")}\nGrip: {stateMachine.Grip:0.00}  Mix: {stateMachine.MixProgress:P0}\nCrunch: {crunchCount} (T {crunchPerFinger[0]} I {crunchPerFinger[1]} M {crunchPerFinger[2]}), {crunchTimes.Count}/s{CrunchProgressText()}";
 
             if (adapter != null) text += "\n" + adapter.PressureText + "\n" + adapter.StatusText;
             if (estimator != null) text += "\n" + BallText();
+            foreach (var status in extraStatus)
+            {
+                if (!status.ShowAtTop) text += "\n" + status.DebugStatus;
+            }
 
             if (showFps)
             {

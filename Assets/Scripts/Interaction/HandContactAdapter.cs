@@ -38,11 +38,14 @@ namespace Interaction
         [Header("누르는 세기")]
         [Tooltip("세기를 어디서 만들지 고른다. FingerCurl은 아래 Curl Source가 필요하다.")]
         [SerializeField] private PressureSource pressureSource = PressureSource.FingerCurl;
-        [Tooltip("손가락별 굽힘값 입력. IFingerCurlSource를 구현한 컴포넌트(QuestFingerCurl, 나중에 WEART 입력). 갈아끼우면 된다.")]
+        [Tooltip("손가락별 굽힘값 입력. IFingerCurlSource를 구현한 컴포넌트(QuestFingerCurl). 장갑 칸이 비어 있을 때 쓴다.")]
         [SerializeField] private MonoBehaviour curlSource;
+        [Tooltip("장갑(WEART) 굽힘값 입력(IFingerCurlSource). 비어 있으면 위의 Curl Source(Quest 굽힘값)를 그대로 쓰고, 채우면 이쪽만 쓴다. 장갑과 Quest는 굽힘값 범위가 달라서 캘리브레이션도 따로 저장한다.")]
+        [SerializeField] private MonoBehaviour gloveCurlSource;
 
         private const string PenetrationPrefsKey = "WaxBall.PressureCalibration";
         private const string CurlPrefsKey = "WaxBall.CurlCalibration";
+        private const string GloveCurlPrefsKey = "WaxBall.CurlCalibration.Glove";
 
         // 쥐기 판정이 잠깐 끊겨도(떨림으로 span 경계를 오갈 때) 접촉점을 바로 지우지 않는 시간(초)
         private const float HoldGrace = 0.15f;
@@ -90,6 +93,9 @@ namespace Interaction
         private float messageUntil;
         private bool anchorCaptured;
 
+        private string CurlKey => usingGlove ? GloveCurlPrefsKey : CurlPrefsKey;
+        private bool usingGlove;
+
         private bool UseCurl => pressureSource == PressureSource.FingerCurl;
         private Calibration ActiveCalibration => UseCurl ? curlCalibration : penetrationCalibration;
 
@@ -132,7 +138,7 @@ namespace Interaction
             get
             {
                 string text =
-                    $"Press: T {pressures[0].Value:0.00} I {pressures[1].Value:0.00} M {pressures[2].Value:0.00} ({(UseCurl ? "curl" : "pen")})\n" +
+                    $"Press: T {pressures[0].Value:0.00} I {pressures[1].Value:0.00} M {pressures[2].Value:0.00} ({(UseCurl ? (usingGlove ? "glove" : "curl") : "pen")})\n" +
                     $"Pen mm: T {penetration[0] * 1000f:0.0} I {penetration[1] * 1000f:0.0} M {penetration[2] * 1000f:0.0}";
                 if (UseCurl)
                     text += $"\nCurl: T {CurlString(0)} I {CurlString(1)} M {CurlString(2)}";
@@ -146,11 +152,13 @@ namespace Interaction
         {
             sourceInterface = source as IFingertipSource;
             if (sourceInterface == null) Debug.LogError("HandContactAdapter: source가 IFingertipSource가 아니다.", this);
-            curlInterface = curlSource as IFingerCurlSource;
+            var glove = gloveCurlSource as IFingerCurlSource;
+            usingGlove = glove != null;
+            curlInterface = usingGlove ? glove : curlSource as IFingerCurlSource;
             if (UseCurl && curlInterface == null) Debug.LogError("HandContactAdapter: Pressure Source가 FingerCurl인데 curlSource가 IFingerCurlSource가 아니다.", this);
             for (int i = 0; i < pressures.Length; i++) pressures[i] = new FingertipPressure();
             LoadCalibration(PenetrationPrefsKey, penetrationCalibration, false);
-            LoadCalibration(CurlPrefsKey, curlCalibration, true);
+            LoadCalibration(CurlKey, curlCalibration, true);
         }
 
         private void OnDisable()
@@ -301,7 +309,7 @@ namespace Interaction
         [ContextMenu("Clear Saved Calibration")]
         public void ClearSavedCalibration()
         {
-            PlayerPrefs.DeleteKey(UseCurl ? CurlPrefsKey : PenetrationPrefsKey);
+            PlayerPrefs.DeleteKey(UseCurl ? CurlKey : PenetrationPrefsKey);
             ActiveCalibration.done = false;
             message = "Cal: cleared";
             messageUntil = Time.time + MessageSeconds;
@@ -384,7 +392,7 @@ namespace Interaction
             System.Array.Copy(lightMeasured, result.light, result.light.Length);
             System.Array.Copy(firmMeasured, result.firm, result.firm.Length);
             result.done = true;
-            SaveCalibration(UseCurl ? CurlPrefsKey : PenetrationPrefsKey, result, UseCurl);
+            SaveCalibration(UseCurl ? CurlKey : PenetrationPrefsKey, result, UseCurl);
             phase = CalibrationPhase.None;
 
             float scale = UseCurl ? 100f : 1000f;

@@ -42,6 +42,10 @@ public static class WaxBallTuningTools
         count += Assign(Object.FindObjectsOfType<WaxBallDamage>(true), tuning);
         count += Assign(Object.FindObjectsOfType<WaxBallShellVisual>(true), tuning);
         count += Assign(Object.FindObjectsOfType<Interaction.FilteredFingertips>(true), tuning);
+        count += Assign(Object.FindObjectsOfType<Interaction.QuestHandFingertips>(true), tuning);
+        count += Assign(Object.FindObjectsOfType<Interaction.QuestFingerCurl>(true), tuning);
+        count += Assign(Object.FindObjectsOfType<Interaction.HandPinchGesture>(true), tuning);
+        count += Assign(Object.FindObjectsOfType<Interaction.WaxBallStateDebugText>(true), tuning);
         return count;
     }
 
@@ -50,7 +54,9 @@ public static class WaxBallTuningTools
         foreach (var component in components)
         {
             var serialized = new SerializedObject(component);
-            serialized.FindProperty("tuning").objectReferenceValue = tuning;
+            var property = serialized.FindProperty("tuning");
+            if (property == null) continue;
+            property.objectReferenceValue = tuning;
             serialized.ApplyModifiedProperties();
             EditorSceneManager.MarkSceneDirty(((Component)component).gameObject.scene);
         }

@@ -8,12 +8,20 @@ namespace Interaction
     /// 손가락마다 뼈 다섯 점(손목 쪽 → 끝)을 잇는 선분이 관절 세 곳에서 꺾인 각도를 더해 270도로 나눈다. 손가락 끝 위치 하나보다 관절 전체를 쓰고,
     /// 공 중심 추정에 의존하지 않는다. 가려진 손가락은 추적이 추정으로 채우므로 신뢰도가 Low이면 highConfidence가 false다.
     /// 읽기만 한다. 세기로 바꾸는 일은 HandContactAdapter가 한다. 원본 각도(도)는 기록 도구가 읽는다.
-    /// OVRHand / OVRSkeleton은 씬 빌더가 QuestHandFingertips와 같은 손으로 연결한다.
+    /// OVRHand / OVRSkeleton은 씬 빌더가 양손을 연결하고, 읽는 손은 WaxBallTuning의 Ball Hand를 따른다.
     /// </summary>
     public class QuestFingerCurl : MonoBehaviour, IFingerCurlSource
     {
-        [SerializeField] private OVRHand hand;
-        [SerializeField] private OVRSkeleton skeleton;
+        [SerializeField] private WaxBallTuning tuning;
+        [Tooltip("양손을 다 연결한다. 어느 손을 읽을지는 WaxBallTuning의 Ball Hand가 정한다.")]
+        [SerializeField] private OVRHand leftHand;
+        [SerializeField] private OVRSkeleton leftSkeleton;
+        [SerializeField] private OVRHand rightHand;
+        [SerializeField] private OVRSkeleton rightSkeleton;
+
+        private WaxBallTuning Tuning => tuning != null ? tuning : WaxBallTuning.Default;
+        private OVRHand hand => Tuning.ballHand == BallHand.Left ? leftHand : rightHand;
+        private OVRSkeleton skeleton => Tuning.ballHand == BallHand.Left ? leftSkeleton : rightSkeleton;
 
         // 굽힘 각도 합이 이 값(도)이면 굽힘값 1이다. 값은 캘리브레이션이 다시 맞추므로 단위만 0~1 근처로 만드는 용도다.
         public const float FullBendDegrees = 270f;

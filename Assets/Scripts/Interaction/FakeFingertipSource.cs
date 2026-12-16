@@ -20,7 +20,7 @@ namespace Interaction
         [Tooltip("진짜 공 중심. 이 위치를 공 중심 계산이 찾아내야 한다. 회전하면 손이 같이 돈다.")]
         [SerializeField] private Transform handCenter;
 
-        [Tooltip("엄지, 검지, 중지가 공 중심에서 놓인 방향(handCenter 기준). 손바닥은 이 방향들의 반대쪽이다.")]
+        [Tooltip("엄지, 검지, 중지가 공 중심에서 놓인 방향(handCenter 기준, 오른손 기준). 손바닥은 이 방향들의 반대쪽이다. Ball Hand가 Left이면 좌우(x)를 뒤집어서 쓴다.")]
         [SerializeField] private Vector3[] directions =
         {
             new Vector3(-0.95f, -0.1f, -0.3f),
@@ -116,7 +116,7 @@ namespace Interaction
             Vector3 center = handCenter.position;
 
             Vector3 meanDirection = Vector3.zero;
-            for (int i = 0; i < directions.Length; i++) meanDirection += directions[i].normalized;
+            for (int i = 0; i < directions.Length; i++) meanDirection += Direction(i);
 
             wristRotation = rotation;
             wristPosition = center - rotation * meanDirection.normalized * wristDistance;
@@ -126,7 +126,7 @@ namespace Interaction
             {
                 if (i < fingerTracked.Length && !fingerTracked[i]) continue;
 
-                Vector3 position = center + rotation * directions[i].normalized * (radius - squeeze);
+                Vector3 position = center + rotation * Direction(i) * (radius - squeeze);
                 position += Random.insideUnitSphere * jitter;
                 if (spikeChance > 0f && Random.value < spikeChance)
                     position += Random.onUnitSphere * spikeDistance;
@@ -142,6 +142,14 @@ namespace Interaction
             }
 
             UpdateMarkers();
+        }
+
+        // 공을 쥐는 손이 왼손이면 오른손 기준 방향의 좌우를 뒤집는다.
+        private Vector3 Direction(int i)
+        {
+            Vector3 d = directions[i].normalized;
+            if (Tuning.ballHand == BallHand.Left) d.x = -d.x;
+            return d;
         }
 
         private void UpdateMarkers()

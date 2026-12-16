@@ -47,7 +47,7 @@ public static class WaxBallQuestSceneBuilder
         var scene = EditorSceneManager.OpenScene(TargetScenePath, OpenSceneMode.Single);
 
         // 큐브와 포스트 프로세싱(Quest 성능)을 지우고, 여러 번 실행해도 중복되지 않게 이전 결과도 지운다.
-        foreach (var name in new[] { "Cube", "Global Volume", "WaxBall", "WaxBallDebug", "QuestInput", "FakeFingers", "HandFingertips" })
+        foreach (var name in new[] { "Cube", "Global Volume", "WaxBall", "WaxBallDebug", "QuestInput", "FakeFingers", "HandFingertips", "WEART", "WeArtGlove" })
             DestroyAllNamed(name);
 
         var ball = CreateBall(out WaxBallStateMachine machine, out WaxBallContacts contacts, out WaxBallDamage damage);
@@ -62,7 +62,7 @@ public static class WaxBallQuestSceneBuilder
         EditorSceneManager.MarkSceneDirty(scene);
         EditorSceneManager.SaveScene(scene);
         Selection.activeGameObject = ball;
-        Debug.Log("Dev_WaxBallQuest 씬을 만들었다. Build Settings에는 이 씬만 켜져 있다.");
+        Debug.Log("Dev_WaxBallQuest 씬을 만들었다. Build Settings에는 이 씬만 켜져 있다. 장갑(WEART)을 쓰려면 WaxBall > Add WEART To Quest Scene을 이어서 실행한다.");
     }
 
     private static GameObject CreateBall(out WaxBallStateMachine machine, out WaxBallContacts contacts, out WaxBallDamage damage)
@@ -124,13 +124,14 @@ public static class WaxBallQuestSceneBuilder
 
         var root = new GameObject("HandFingertips");
         var tracker = root.AddComponent<QuestHandFingertips>();
-        WaxBallDevSceneBuilder.SetRef(tracker, "hand", right.GetComponent<OVRHand>());
-        WaxBallDevSceneBuilder.SetRef(tracker, "skeleton", right.GetComponent<OVRSkeleton>());
+        var tuningAsset = WaxBallTuningTools.LoadOrCreate();
+        WaxBallDevSceneBuilder.SetRef(tracker, "tuning", tuningAsset);
+        SetBothHands(tracker, left, right);
 
         // 손가락별 굽힘값(Quest 손 관절 굽힘). 나중에 장갑(WEART) 굽힘 입력으로 갈아끼울 수 있다(HandContactAdapter의 curlSource).
         var curlSource = root.AddComponent<QuestFingerCurl>();
-        WaxBallDevSceneBuilder.SetRef(curlSource, "hand", right.GetComponent<OVRHand>());
-        WaxBallDevSceneBuilder.SetRef(curlSource, "skeleton", right.GetComponent<OVRSkeleton>());
+        WaxBallDevSceneBuilder.SetRef(curlSource, "tuning", tuningAsset);
+        SetBothHands(curlSource, left, right);
 
         var material = LoadOrCreateMarkerMaterial();
         var serialized = new SerializedObject(tracker);
@@ -181,10 +182,15 @@ public static class WaxBallQuestSceneBuilder
 
         var gesture = root.AddComponent<HandPinchGesture>();
         WaxBallDevSceneBuilder.SetRef(gesture, "tuning", tuning);
-        if (left != null) WaxBallDevSceneBuilder.SetRef(gesture, "leftHand", left.GetComponent<OVRHand>());
+        if (left != null)
+        {
+            WaxBallDevSceneBuilder.SetRef(gesture, "leftHand", left.GetComponent<OVRHand>());
+            WaxBallDevSceneBuilder.SetRef(gesture, "leftAnchor", left.transform.parent);
+        }
+        WaxBallDevSceneBuilder.SetRef(gesture, "rightHand", right.GetComponent<OVRHand>());
+        WaxBallDevSceneBuilder.SetRef(gesture, "rightAnchor", right.transform.parent);
         var ring = new GameObject("ResetRing").AddComponent<PinchProgressRing>();
         ring.transform.SetParent(root.transform, false);
-        if (left != null) WaxBallDevSceneBuilder.SetRef(ring, "anchor", left.transform);
         WaxBallDevSceneBuilder.SetRef(gesture, "resetRing", ring);
         UnityEditor.Events.UnityEventTools.AddPersistentListener(gesture.OnReset, machine.ResetBall);
 
@@ -199,7 +205,6 @@ public static class WaxBallQuestSceneBuilder
         WaxBallDevSceneBuilder.SetRef(recorder, "adapter", adapter);
         var calibrateRing = new GameObject("CalibrateRing").AddComponent<PinchProgressRing>();
         calibrateRing.transform.SetParent(root.transform, false);
-        if (left != null) WaxBallDevSceneBuilder.SetRef(calibrateRing, "anchor", left.transform);
         var ringSerialized = new SerializedObject(calibrateRing);
         ringSerialized.FindProperty("label").stringValue = "Calibrate";
         ringSerialized.FindProperty("color").colorValue = new Color(0.3f, 0.6f, 1f);
@@ -213,6 +218,18 @@ public static class WaxBallQuestSceneBuilder
         estimatorSerialized.FindProperty("mode").enumValueIndex = (int)BallCenterEstimator.PlacementMode.WristAnchored;
         estimatorSerialized.ApplyModifiedProperties();
         return tracker;
+    }
+
+    // 공을 쥐는 손은 WaxBallTuning의 Ball Hand가 정하므로 양손의 OVRHand / OVRSkeleton을 다 연결한다.
+    private static void SetBothHands(Component target, GameObject left, GameObject right)
+    {
+        if (left != null)
+        {
+            WaxBallDevSceneBuilder.SetRef(target, "leftHand", left.GetComponent<OVRHand>());
+            WaxBallDevSceneBuilder.SetRef(target, "leftSkeleton", left.GetComponent<OVRSkeleton>());
+        }
+        WaxBallDevSceneBuilder.SetRef(target, "rightHand", right.GetComponent<OVRHand>());
+        WaxBallDevSceneBuilder.SetRef(target, "rightSkeleton", right.GetComponent<OVRSkeleton>());
     }
 
     // 카메라 리그의 손 앵커 아래에 OVRHandPrefab을 넣고 왼손/오른손을 정한다. 다시 실행하면 이전 것을 지우고 새로 넣는다.
@@ -296,6 +313,7 @@ public static class WaxBallQuestSceneBuilder
         canvasGo.AddComponent<FaceHeadset>();
 
         var debugText = canvasGo.AddComponent<WaxBallStateDebugText>();
+        WaxBallDevSceneBuilder.SetRef(debugText, "tuning", WaxBallTuningTools.LoadOrCreate());
         WaxBallDevSceneBuilder.SetRef(debugText, "stateMachine", machine);
         WaxBallDevSceneBuilder.SetRef(debugText, "label", label);
         WaxBallDevSceneBuilder.SetRef(debugText, "damage", damage);
@@ -327,7 +345,7 @@ public static class WaxBallQuestSceneBuilder
     }
 
     // 꺼져 있는 오브젝트(FakeFingers)도 찾기 위해 비활성 오브젝트까지 검색한다. 씬의 루트 오브젝트만 지운다.
-    private static void DestroyAllNamed(string name)
+    internal static void DestroyAllNamed(string name)
     {
         foreach (var t in Object.FindObjectsOfType<Transform>(true))
         {

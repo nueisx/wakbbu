@@ -42,6 +42,7 @@ MonoBehaviour:
   mixFillStart: 0.85
   dentStrength: 0.5
   dentFollowSpeed: 12
+  ballHand: 0
   ballDiameter: 0.06
   fingertipMinCutoff: 1.5
   fingertipBeta: 20

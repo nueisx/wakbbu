@@ -2,6 +2,13 @@ using UnityEngine;
 
 namespace WaxBall
 {
+    /// <summary>공을 쥐는 손(장갑을 낀 손). 반대 손은 리셋/캘리브레이션 핀치에 쓴다.</summary>
+    public enum BallHand
+    {
+        Left,
+        Right
+    }
+
     /// <summary>
     /// 왁뿌볼 튜닝 값(상태 임계값, 파손 범위·속도, 섞임, 쪼개짐, Crunch 기준, 깨지는 시간 등)을 한 파일로 모은 설정.
     /// Assets/Settings/WaxBallTuning.asset 하나를 모든 씬(dev, Quest)의 컴포넌트가 참조한다.
@@ -126,6 +133,10 @@ namespace WaxBall
         [Min(1f)] public float dentFollowSpeed = 12f;
 
         // ---- 핸드트래킹 ----
+        [Header("핸드트래킹: 손")]
+        [Tooltip("공을 쥐는 손(장갑을 낀 손). 손끝 추적, 굽힘, 공 위치 고정, 기록, 장갑(WEART) 연결과 햅틱 출력, 에디터 가짜 손이 이 손을 따른다. 반대 손은 리셋(엄지-검지)과 캘리브레이션(엄지-중지) 핀치에 쓴다.")]
+        public BallHand ballHand = BallHand.Left;
+
         [Header("핸드트래킹: 공")]
         [Tooltip("실물 스펀지 공의 지름(m). 가상 공의 지름과 같아야 한다. 스펀지 공을 고르는 중이라 임시로 7cm. 공 중심 계산(2b)에서 쓴다.")]
         [Range(0.03f, 0.15f)] public float ballDiameter = 0.07f;
