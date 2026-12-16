@@ -34,6 +34,8 @@ namespace Interaction
 
         [Tooltip("켜면 B 버튼으로 기록을 시작할 수 있다. 끄면 StartRecording()을 직접 불러야 한다.")]
         [SerializeField] private bool startWithButton = true;
+        [Tooltip("켜면 오른손 옆 그립 버튼을 누른 채 B 버튼을 눌러야 기록을 시작한다(장갑 모드: B 단독은 진동 켜기/끄기).")]
+        [SerializeField] private bool requireGripForButton;
 
         // 동작 순서. 0번은 준비 시간이다(CSV의 phase 열에 이 번호가 들어간다). 이름에 쉼표를 넣지 않는다.
         private static readonly (string name, float seconds)[] PhaseList =
@@ -85,7 +87,8 @@ namespace Interaction
 
         private void Update()
         {
-            if (startWithButton && state != RecorderState.Running && OVRInput.GetDown(OVRInput.Button.Two, OVRInput.Controller.RTouch))
+            if (startWithButton && state != RecorderState.Running && OVRInput.GetDown(OVRInput.Button.Two, OVRInput.Controller.RTouch)
+                && (!requireGripForButton || OVRInput.Get(OVRInput.Button.PrimaryHandTrigger, OVRInput.Controller.RTouch)))
                 StartRecording();
         }
 

@@ -77,6 +77,20 @@ public static class WaxBallGloveSceneBuilder
             serialized.ApplyModifiedProperties();
         }
 
+        // 3. 진동 켜기/끄기(오른손 B). 기록은 옆 그립 + B로 옮긴다.
+        var toggle = root.AddComponent<WaxHaptics.HapticsToggle>();
+        WaxBallDevSceneBuilder.SetRef(toggle, "tuning", tuning);
+        var hapticsAdapter = machine.GetComponent<WaxHaptics.WaxBallHapticsAdapter>();
+        if (hapticsAdapter != null) WaxBallDevSceneBuilder.SetRef(toggle, "adapter", hapticsAdapter);
+        else Debug.LogWarning("공에 WaxBallHapticsAdapter가 없다. 먼저 WaxBall > Add WEART To Quest Scene을 실행한다. 진동 켜기/끄기가 동작하지 않는다.");
+        var recorder = Object.FindObjectOfType<FingertipRecorder>(true);
+        if (recorder != null)
+        {
+            var recorderSerialized = new SerializedObject(recorder);
+            recorderSerialized.FindProperty("requireGripForButton").boolValue = true;
+            recorderSerialized.ApplyModifiedProperties();
+        }
+
         // 4. 손 가림: Depth API(환경 깊이 가림). 손 제거는 끈다. 켜고 끄기는 DepthOcclusion 오브젝트의 Occlusion On.
         var depth = new GameObject("DepthOcclusion");
         depth.transform.SetParent(root.transform, false);
