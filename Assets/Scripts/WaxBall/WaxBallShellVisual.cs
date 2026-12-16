@@ -240,6 +240,13 @@ namespace WaxBall
             rend.SetPropertyBlock(block);
         }
 
+        /// <summary>찌그러짐의 기준 크기(공 지름)를 바꾼다. Awake 뒤에 지름을 정할 때 쓴다(Awake가 그때의 localScale을 기준으로 잡기 때문).</summary>
+        public void SetBaseScale(Vector3 scale)
+        {
+            baseScale = scale;
+            transform.localScale = scale;
+        }
+
         private void UpdateSquash()
         {
             float squash = stateMachine.Grip * Mathf.Lerp(maxSquash, brokenSquash, brokenAmount);

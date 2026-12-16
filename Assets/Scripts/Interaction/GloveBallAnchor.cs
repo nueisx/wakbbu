@@ -76,11 +76,23 @@ namespace Interaction
                 return;
             }
 
+            ApplyVirtualSize();
             LoadSaved();
 
             // 컨트롤러를 손에 쥐지 않고 묶어 두어도 추적이 이어지게 한다.
             simultaneousRequested = true;
             simultaneousOk = OVRInput.EnableSimultaneousHandsAndControllers();
+        }
+
+        /// <summary>가상 공 지름을 WaxBallTuning의 Virtual Ball Diameter로 맞춘다(진짜 공보다 조금 크게, 기본 6.5cm).</summary>
+        [ContextMenu("Apply Virtual Ball Size")]
+        public void ApplyVirtualSize()
+        {
+            if (ball == null) return;
+            Vector3 scale = Vector3.one * Tuning.virtualBallDiameter;
+            var visual = ball.GetComponent<WaxBallShellVisual>();
+            if (visual != null) visual.SetBaseScale(scale);
+            else ball.localScale = scale;
         }
 
         private void LateUpdate()
