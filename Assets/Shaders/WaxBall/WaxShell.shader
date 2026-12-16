@@ -78,12 +78,18 @@ Shader "WaxBall/WaxShell"
             Name "ForwardLit"
             Tags { "LightMode" = "UniversalForward" }
 
+            // 깊이 가림(Depth API)이 켜져 있으면 손 같은 가까운 물체가 공 앞에 있는 픽셀은 알파 0으로 만들어 패스스루가 보이게 한다.
+            // 꺼져 있으면(키워드 없음) 알파는 항상 1이라서 불투명 공과 같다.
+            Blend One OneMinusSrcAlpha, One OneMinusSrcAlpha
+
             HLSLPROGRAM
             #pragma vertex vert
             #pragma fragment frag
             #pragma shader_feature_local _ _DEBUG_CELLS
+            #pragma multi_compile _ HARD_OCCLUSION SOFT_OCCLUSION
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+            #include "Packages/com.meta.xr.sdk.core/Shaders/EnvironmentDepth/URP/EnvironmentOcclusionURP.hlsl"
 
             CBUFFER_START(UnityPerMaterial)
                 half4 _ShellColor;
@@ -468,7 +474,9 @@ Shader "WaxBall/WaxShell"
                 half3 edge = edgeTint * (pow(grazing, _FresnelPower) * _FresnelStrength
                                          + smoothstep(0.78, 0.97, grazing) * _CasingEdge * 0.4);
 
-                return half4(albedo * diffuse + edge, 1);
+                half4 color = half4(albedo * diffuse + edge, 1);
+                META_DEPTH_OCCLUDE_OUTPUT_PREMULTIPLY_WORLDPOS(input.positionWS, color, 0);
+                return color;
             }
             ENDHLSL
         }

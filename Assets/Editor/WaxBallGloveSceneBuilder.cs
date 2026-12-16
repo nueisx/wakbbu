@@ -41,7 +41,7 @@ public static class WaxBallGloveSceneBuilder
         WaxBallDevSceneBuilder.SetRef(grip, "tuning", tuning);
         WaxBallDevSceneBuilder.SetRef(grip, "contacts", contacts);
         var glove = GameObject.Find("WeArtGlove");
-        var curl = glove != null ? glove.GetComponent("WeArtFingerCurl") : null;
+        var curl = glove != null ? glove.GetComponent("WaxHaptics.WeArtFingerCurl") : null;
         if (curl != null) WaxBallDevSceneBuilder.SetRef(grip, "curlSource", curl);
         else Debug.LogWarning("WeArtGlove 오브젝트의 WeArtFingerCurl을 찾지 못했다. 먼저 WaxBall > Add WEART To Quest Scene을 실행한다. GloveGrip의 Curl Source가 비어 있다.");
 
@@ -70,12 +70,19 @@ public static class WaxBallGloveSceneBuilder
         {
             var serialized = new SerializedObject(manager);
             var property = serialized.FindProperty("launchSimultaneousHandsControllersOnStartup");
-            if (property != null)
-            {
-                property.boolValue = true;
-                serialized.ApplyModifiedProperties();
-            }
+            if (property != null) property.boolValue = true;
+            // Depth API는 Scene 권한이 있어야 동작한다. 시작할 때 권한을 요청한다.
+            var scenePermission = serialized.FindProperty("requestScenePermissionOnStartup");
+            if (scenePermission != null) scenePermission.boolValue = true;
+            serialized.ApplyModifiedProperties();
         }
+
+        // 4. 손 가림: Depth API(환경 깊이 가림). 손 제거는 끈다. 켜고 끄기는 DepthOcclusion 오브젝트의 Occlusion On.
+        var depth = new GameObject("DepthOcclusion");
+        depth.transform.SetParent(root.transform, false);
+        var depthManager = depth.AddComponent<Meta.XR.EnvironmentDepth.EnvironmentDepthManager>();
+        var occlusion = depth.AddComponent<WaxBallDepthOcclusion>();
+        WaxBallDevSceneBuilder.SetRef(occlusion, "depthManager", depthManager);
 
         EditorSceneManager.MarkSceneDirty(root.scene);
         Selection.activeGameObject = root;
