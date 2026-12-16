@@ -8,7 +8,7 @@ namespace WaxAudio
     /// 왁뿌볼 소리. WaxBallStateMachine의 이벤트를 구독만 하고(상태 판정은 하지 않는다), 공 위치에서 나는 3D 소리로 재생한다.
     /// - Pressed: soft_crunch_01/02, press_burst 중 랜덤(작게). Cracked: crack_big. Broken: break_burst.
     /// - Crunched마다: crunch_01~09 중 랜덤. 매번 피치와 볼륨을 ±10% 흔든다(진동과 같은 순간에 나온다).
-    /// - 섞는 중(Broken 이후): rub_loop_soft를 반복 재생하고 섞임 정도(MixProgress)와 주무르는 정도에 따라 볼륨을 바꾸며, 가끔 squish_01/02를 섞는다.
+    /// - 섞는 중(Broken 이후): rub_loop를 반복 재생하고 섞임 정도(MixProgress)와 주무르는 정도에 따라 볼륨을 바꾸며, 가끔 squish_01를 섞는다.
     /// 소리 켜기/끄기: 장갑 모드에서는 반대 손 컨트롤러의 옆 그립 + A, 에디터에서는 M 키. 화면 문자열은 영어다.
     /// </summary>
     public class WaxBallAudio : MonoBehaviour, IDebugStatus
