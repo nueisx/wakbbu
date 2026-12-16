@@ -1,0 +1,74 @@
+using Interaction;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using WaxBall;
+
+/// <summary>
+/// 열려 있는 Quest 씬에 장갑 모드(GloveGrip)를 붙이는 메뉴. 순서: Create Quest WaxBall Scene → Add WEART To Quest Scene → Add Glove Grip To Quest Scene.
+/// 다시 실행해도 중복되지 않는다(이전에 넣은 "GloveGrip" 오브젝트를 지우고 새로 넣는다). Create Quest WaxBall Scene을 다시 실행하면 이 구성도 지워지므로 이 메뉴를 다시 실행한다.
+/// 하는 일: 공 위치를 컨트롤러 기준으로 바꾸고(GloveBallAnchor), 손가락 인식 기반 공 위치·접촉 입력(BallCenterEstimator, HandContactAdapter, HandPinchGesture)을 끈다.
+/// 트리거를 grip으로 쓰지 않게 한다(트리거는 위치 맞추기 버튼).
+/// </summary>
+public static class WaxBallGloveSceneBuilder
+{
+    private const string RootName = "GloveGrip";
+
+    [MenuItem("WaxBall/Add Glove Grip To Quest Scene")]
+    public static void Build()
+    {
+        var machine = Object.FindObjectOfType<WaxBallStateMachine>();
+        if (machine == null)
+        {
+            EditorUtility.DisplayDialog("Add Glove Grip To Quest Scene", "열려 있는 씬에 WaxBall이 없다. 먼저 WaxBall > Create Quest WaxBall Scene으로 씬을 만든다.", "OK");
+            return;
+        }
+
+        WaxBallQuestSceneBuilder.DestroyAllNamed(RootName);
+
+        var tuning = WaxBallTuningTools.LoadOrCreate();
+        var ball = machine.transform;
+        var root = new GameObject(RootName);
+
+        // 1. 공 위치: 컨트롤러 기준
+        var anchor = root.AddComponent<GloveBallAnchor>();
+        WaxBallDevSceneBuilder.SetRef(anchor, "tuning", tuning);
+        WaxBallDevSceneBuilder.SetRef(anchor, "ball", ball);
+
+        // 손가락 인식으로 공 위치와 접촉을 정하던 입력은 끈다(오브젝트는 그대로 두어 기록 도구가 손 상태를 계속 읽는다).
+        foreach (var behaviour in new Behaviour[]
+                 {
+                     Object.FindObjectOfType<BallCenterEstimator>(true),
+                     Object.FindObjectOfType<HandContactAdapter>(true),
+                     Object.FindObjectOfType<HandPinchGesture>(true)
+                 })
+        {
+            if (behaviour != null) behaviour.enabled = false;
+        }
+
+        var input = Object.FindObjectOfType<QuestControllerInput>(true);
+        if (input != null)
+        {
+            var serialized = new SerializedObject(input);
+            serialized.FindProperty("triggerDrivesGrip").boolValue = false;
+            serialized.ApplyModifiedProperties();
+        }
+
+        // 컨트롤러를 묶어 두고 손 추적과 같이 쓰기
+        var manager = Object.FindObjectOfType<OVRManager>(true);
+        if (manager != null)
+        {
+            var serialized = new SerializedObject(manager);
+            var property = serialized.FindProperty("launchSimultaneousHandsControllersOnStartup");
+            if (property != null)
+            {
+                property.boolValue = true;
+                serialized.ApplyModifiedProperties();
+            }
+        }
+
+        EditorSceneManager.MarkSceneDirty(root.scene);
+        Selection.activeGameObject = root;
+        Debug.Log("Glove Grip을 Quest 씬에 넣었다. 공 위치는 " + tuning.ballHand + " 컨트롤러 기준이다. 씬을 저장한 뒤 빌드한다.");
+    }
+}

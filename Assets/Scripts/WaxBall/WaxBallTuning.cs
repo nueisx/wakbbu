@@ -250,5 +250,37 @@ namespace WaxBall
 
         [Tooltip("의심 값이 이 프레임 수 넘게 계속되면 진짜 움직임으로 인정하고 새 위치에서 다시 시작한다(필터가 고착되지 않게).")]
         [Range(1, 30)] public int fingertipRejectFrames = 6;
+
+        [Header("장갑 모드: 가상 공")]
+        [Tooltip("화면에 그리는 가상 공 지름(m). 진짜 공(ballDiameter)보다 조금 크게 해서 진짜 공이 가상 공 밖으로 비치지 않게 한다.")]
+        [Range(0.03f, 0.15f)] public float virtualBallDiameter = 0.065f;
+
+        [Tooltip("오른쪽 스틱으로 공 위치를 미세 조정하는 속도(m/s). 스틱을 끝까지 밀었을 때 값이다(0.015 = 초당 15mm).")]
+        [Range(0.002f, 0.05f)] public float gloveNudgeSpeed = 0.015f;
+
+        [Header("장갑 모드: 접촉 자리와 세기")]
+        [Tooltip("엄지가 닿는 자리(공 로컬 방향). 공은 위치 맞추기 때의 사용자 방향(정면 = 사용자 쪽이 -z)을 따라 컨트롤러와 같이 돈다. 엄지는 공 앞(사용자 쪽).")]
+        public Vector3 gloveThumbDirection = new Vector3(0f, 0.15f, -1f);
+
+        [Tooltip("검지가 닿는 자리(공 로컬 방향). 검지와 중지는 공 뒤쪽.")]
+        public Vector3 gloveIndexDirection = new Vector3(0.35f, 0.25f, 0.9f);
+
+        [Tooltip("중지가 닿는 자리(공 로컬 방향).")]
+        public Vector3 gloveMiddleDirection = new Vector3(-0.35f, 0.25f, 0.9f);
+
+        [Tooltip("장갑 굽힘값(Closure)이 이 값 이상이면 공 없이 주먹을 쥔 것으로 보고 그 손가락의 세기를 0으로 한다(접촉 없음).")]
+        [Range(0.5f, 1f)] public float gloveAirFistClosure = 0.85f;
+
+        [Tooltip("장갑 굽힘 캘리브레이션을 안 했을 때 쓰는 값: 가볍게 쥘 때의 Closure. 세기 0.3에 해당한다.")]
+        [Range(0.05f, 0.95f)] public float gloveDefaultLight = 0.35f;
+
+        [Tooltip("장갑 굽힘 캘리브레이션을 안 했을 때 쓰는 값: 꽉 쥘 때의 Closure. 세기 1에 해당한다. 허공 주먹 기준(gloveAirFistClosure)보다 작아야 한다.")]
+        [Range(0.05f, 0.95f)] public float gloveDefaultFirm = 0.65f;
+
+        [Tooltip("장갑 굽힘 캘리브레이션에서 가볍게 쥐는 시간과 꽉 쥐는 시간(초).")]
+        [Min(1f)] public float gloveCalibrationSeconds = 3f;
+
+        [Tooltip("Closure 값의 떨림을 줄이는 필터 차단 주파수(Hz). 낮을수록 부드럽지만 늦다.")]
+        [Range(2f, 30f)] public float gloveSmoothingHz = 12f;
     }
 }
