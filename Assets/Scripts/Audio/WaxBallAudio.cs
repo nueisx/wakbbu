@@ -7,10 +7,8 @@ namespace WaxAudio
     /// <summary>
     /// 왁뿌볼 소리. WaxBallStateMachine의 이벤트를 구독만 하고(상태 판정은 하지 않는다), 공 위치에서 나는 3D 소리로 재생한다.
     /// - Pressed: soft_crunch_01/02, press_burst 중 랜덤(작게). Cracked: crack_big. Broken: break_burst.
-    /// - Crunched마다: crunch_01/03/04/05/06/08 중 랜덤(02, 07, 09는 잡음이 많아 뺐다). 매번 피치와 볼륨을 ±10% 흔든다. 소리가 겹쳐 "쉬익" 잡음이 되지 않게
-    ///   최소 간격(기본 0.08초)을 두고 그 사이에 오는 Crunched는 소리 없이 넘긴다(진동은 그대로 나간다).
-    /// - 섞임(MixProgress)이 올라갈수록 Crunch 소리의 볼륨만 줄어든다(피치와 고음은 그대로. 먹먹하면 잡음만 남아서). 다 섞이면 거의 조용하다.
-    /// - 동시에 나는 소리는 최대 3개(기본). 넘으면 가장 오래된 소리를 끊고 새 소리를 낸다.
+    /// - Crunched마다: crunch_01~09 중 랜덤. 매번 피치와 볼륨을 ±10% 흔든다(진동과 같은 순간에 나온다).
+    /// - 섞는 중(Broken 이후): rub_loop_soft를 반복 재생하고 섞임 정도(MixProgress)와 주무르는 정도에 따라 볼륨을 바꾸며, 가끔 squish_01/02를 섞는다.
     /// 소리 켜기/끄기: 장갑 모드에서는 반대 손 컨트롤러의 옆 그립 + A, 에디터에서는 M 키. 화면 문자열은 영어다.
     /// </summary>
     public class WaxBallAudio : MonoBehaviour, IDebugStatus
@@ -23,6 +21,8 @@ namespace WaxAudio
         [SerializeField] private AudioClip crackClip;
         [SerializeField] private AudioClip breakClip;
         [SerializeField] private AudioClip[] crunchClips;
+        [SerializeField] private AudioClip rubLoopClip;
+        [SerializeField] private AudioClip[] squishClips;
 
         [Header("볼륨 (0~1)")]
         [SerializeField, Range(0f, 1f)] private float masterVolume = 1f;
@@ -30,22 +30,23 @@ namespace WaxAudio
         [SerializeField, Range(0f, 1f)] private float crackVolume = 0.8f;
         [SerializeField, Range(0f, 1f)] private float breakVolume = 1f;
         [SerializeField, Range(0f, 1f)] private float crunchVolume = 0.8f;
+        [SerializeField, Range(0f, 1f)] private float rubVolume = 0.7f;
+        [SerializeField, Range(0f, 1f)] private float squishVolume = 0.6f;
 
-        [Header("Crunch 소리")]
-        [Tooltip("Crunch 소리 사이의 최소 간격(초). 0.08 = 초당 최대 약 12번. 이 안에 오는 Crunched는 소리 없이 넘긴다.")]
-        [SerializeField, Range(0.02f, 0.5f)] private float crunchMinInterval = 0.08f;
-        [Tooltip("Crunch 소리마다 피치와 볼륨을 이 비율만큼 무작위로 흔든다(0.1 = ±10%).")]
+        [Header("변화")]
+        [Tooltip("Crunched 소리마다 피치와 볼륨을 이 비율만큼 무작위로 흔든다(0.1 = ±10%).")]
         [SerializeField, Range(0f, 0.5f)] private float randomRange = 0.1f;
         [Tooltip("Crunched의 세기(0~1)가 볼륨에 반영되는 정도. 0이면 세기와 상관없이 같은 크기.")]
         [SerializeField, Range(0f, 1f)] private float crunchStrengthInfluence = 0.3f;
-        [Tooltip("섞임이 1일 때 Crunch 소리의 볼륨 비율(0이면 완전히 조용). 섞임이 0이면 100%.")]
-        [SerializeField, Range(0f, 0.5f)] private float crunchVolumeAtFullMix = 0.05f;
+        [Tooltip("주무르는 정도(grip 변화 속도, 1/초)가 이 값이면 섞는 소리가 최대 크기가 된다.")]
+        [SerializeField, Min(0.1f)] private float rubFullActivity = 1f;
+        [Tooltip("섞임이 0일 때 섞는 소리의 크기 비율(섞임이 1이면 100%).")]
+        [SerializeField, Range(0f, 1f)] private float rubMinMixScale = 0.3f;
 
         [Header("3D 소리")]
         [SerializeField, Min(0.01f)] private float minDistance = 0.15f;
         [SerializeField, Min(0.1f)] private float maxDistance = 6f;
-        [Tooltip("동시에 날 수 있는 소리 수. 넘으면 가장 오래된 소리를 끊는다.")]
-        [SerializeField, Range(1, 8)] private int maxVoices = 3;
+        [SerializeField, Range(1, 16)] private int oneShotVoices = 8;
 
         [Header("켜기/끄기")]
         [SerializeField] private bool soundOn = true;
@@ -55,8 +56,11 @@ namespace WaxAudio
 
         private WaxBallTuning Tuning => tuning != null ? tuning : WaxBallTuning.Default;
         private AudioSource[] voices;
-        private float[] startTimes;
-        private float nextCrunchTime;
+        private int nextVoice;
+        private AudioSource loopSource;
+        private float lastGrip;
+        private float activity;
+        private float nextSquishTime;
 
         public bool SoundOn { get => soundOn; set { soundOn = value; if (!soundOn) StopAllSounds(); } }
         public bool ShowAtTop => true;
@@ -68,22 +72,26 @@ namespace WaxAudio
         {
             if (stateMachine == null) stateMachine = GetComponent<WaxBallStateMachine>();
 
-            voices = new AudioSource[maxVoices];
-            startTimes = new float[maxVoices];
-            for (int i = 0; i < voices.Length; i++)
-            {
-                var go = new GameObject("Audio_Voice" + i);
-                go.transform.SetParent(transform, false); // 공 위치에서 난다
-                var source = go.AddComponent<AudioSource>();
-                source.playOnAwake = false;
-                source.spatialBlend = 1f;
-                source.rolloffMode = AudioRolloffMode.Logarithmic;
-                source.minDistance = minDistance;
-                source.maxDistance = maxDistance;
-                source.dopplerLevel = 0f;
-                voices[i] = source;
-                startTimes[i] = -1f;
-            }
+            voices = new AudioSource[oneShotVoices];
+            for (int i = 0; i < voices.Length; i++) voices[i] = CreateSource("Voice" + i, false);
+            loopSource = CreateSource("RubLoop", true);
+            loopSource.clip = rubLoopClip;
+            loopSource.volume = 0f;
+        }
+
+        private AudioSource CreateSource(string sourceName, bool loop)
+        {
+            var go = new GameObject("Audio_" + sourceName);
+            go.transform.SetParent(transform, false); // 공 위치에서 난다
+            var source = go.AddComponent<AudioSource>();
+            source.playOnAwake = false;
+            source.loop = loop;
+            source.spatialBlend = 1f;
+            source.rolloffMode = AudioRolloffMode.Logarithmic;
+            source.minDistance = minDistance;
+            source.maxDistance = maxDistance;
+            source.dopplerLevel = 0f;
+            return source;
         }
 
         private void OnEnable()
@@ -107,59 +115,73 @@ namespace WaxAudio
             switch (next)
             {
                 case WaxBallState.Pressed when prev == WaxBallState.Idle:
-                    Play(Pick(pressedClips), pressedVolume, 1f);
+                    PlayOne(Pick(pressedClips), pressedVolume, 1f);
                     break;
                 case WaxBallState.Cracked:
-                    Play(crackClip, crackVolume, 1f);
+                    PlayOne(crackClip, crackVolume, 1f);
                     break;
                 case WaxBallState.Broken:
-                    Play(breakClip, breakVolume, 1f);
+                    PlayOne(breakClip, breakVolume, 1f);
                     break;
             }
         }
 
-        // 진동(WaxBallHapticsAdapter)과 같은 이벤트에서 같은 프레임에 재생한다. 간격 안에 온 것은 소리만 건너뛴다.
+        // 진동(WaxBallHapticsAdapter)과 같은 이벤트에서 같은 프레임에 재생한다.
         private void OnCrunched(WaxFinger finger, float strength)
         {
             if (!soundOn) return;
-            if (Time.unscaledTime < nextCrunchTime) return;
-            nextCrunchTime = Time.unscaledTime + crunchMinInterval;
-
-            float mix = stateMachine != null ? stateMachine.MixProgress : 0f;
-            float volume = crunchVolume * Mathf.Lerp(1f, Mathf.Clamp01(strength), crunchStrengthInfluence) * Mathf.Lerp(1f, crunchVolumeAtFullMix, mix);
-            Play(Pick(crunchClips), volume * Jitter(), Jitter());
+            float jitter = 1f + Random.Range(-randomRange, randomRange);
+            float volume = crunchVolume * Mathf.Lerp(1f, Mathf.Clamp01(strength), crunchStrengthInfluence) * (1f + Random.Range(-randomRange, randomRange));
+            PlayOne(Pick(crunchClips), volume, jitter);
+            activity = Mathf.Max(activity, 0.6f);
         }
-
-        private float Jitter() => 1f + Random.Range(-randomRange, randomRange);
 
         private void Update()
         {
             if (Input.GetKeyDown(editorToggleKey)
                 || (OVRInput.Get(modifierButton, ButtonController) && OVRInput.GetDown(toggleButton, ButtonController)))
                 SoundOn = !soundOn;
+
+            UpdateMixSound();
         }
 
-        // 쉬고 있는 소리 칸을 쓰고, 모두 쓰는 중이면 가장 오래된 소리를 끊고 그 칸을 쓴다.
-        private void Play(AudioClip clip, float volume, float pitch)
+        // Broken 이후에는 주무르는 만큼 rub_loop_soft가 커지고, 가끔 squish가 섞인다.
+        private void UpdateMixSound()
         {
-            if (clip == null || voices == null) return;
-            float level = Mathf.Clamp01(volume * masterVolume);
-            if (level <= 0.001f) return;
+            float dt = Mathf.Max(Time.unscaledDeltaTime, 1e-4f);
+            float grip = stateMachine != null ? stateMachine.Grip : 0f;
+            float rate = Mathf.Abs(grip - lastGrip) / dt;
+            lastGrip = grip;
+            activity = Mathf.Lerp(activity, Mathf.Clamp01(rate / rubFullActivity), 1f - Mathf.Exp(-dt * 8f));
+            activity = Mathf.MoveTowards(activity, 0f, dt * 0.5f);
 
-            int pick = 0;
-            for (int i = 0; i < voices.Length; i++)
+            bool mixing = soundOn && stateMachine != null && stateMachine.State >= WaxBallState.Broken && rubLoopClip != null;
+            if (!mixing)
             {
-                if (!voices[i].isPlaying) { pick = i; break; }
-                if (startTimes[i] < startTimes[pick]) pick = i;
+                if (loopSource.isPlaying) loopSource.Stop();
+                loopSource.volume = 0f;
+                return;
             }
 
-            var source = voices[pick];
-            source.Stop();
-            source.clip = clip;
-            source.volume = level;
+            float mixScale = Mathf.Lerp(rubMinMixScale, 1f, stateMachine.MixProgress);
+            float targetVolume = masterVolume * rubVolume * mixScale * activity;
+            loopSource.volume = Mathf.MoveTowards(loopSource.volume, targetVolume, dt * 4f);
+            if (!loopSource.isPlaying) loopSource.Play();
+
+            if (activity > 0.3f && Time.unscaledTime >= nextSquishTime && squishClips != null && squishClips.Length > 0)
+            {
+                PlayOne(Pick(squishClips), squishVolume * mixScale * (1f + Random.Range(-randomRange, randomRange)), 1f + Random.Range(-randomRange, randomRange));
+                nextSquishTime = Time.unscaledTime + Random.Range(0.5f, 1.5f) / (0.5f + activity);
+            }
+        }
+
+        private void PlayOne(AudioClip clip, float volume, float pitch)
+        {
+            if (clip == null || voices == null) return;
+            var source = voices[nextVoice];
+            nextVoice = (nextVoice + 1) % voices.Length;
             source.pitch = pitch;
-            startTimes[pick] = Time.unscaledTime;
-            source.Play();
+            source.PlayOneShot(clip, Mathf.Clamp01(volume * masterVolume));
         }
 
         private static AudioClip Pick(AudioClip[] clips)
@@ -170,6 +192,11 @@ namespace WaxAudio
         private void StopAllSounds()
         {
             if (voices != null) foreach (var voice in voices) if (voice != null) voice.Stop();
+            if (loopSource != null)
+            {
+                loopSource.Stop();
+                loopSource.volume = 0f;
+            }
         }
     }
 }

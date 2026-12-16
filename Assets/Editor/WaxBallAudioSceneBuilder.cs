@@ -32,7 +32,9 @@ public static class WaxBallAudioSceneBuilder
         SetClips(serialized, "pressedClips", "soft_crunch_01", "soft_crunch_02", "press_burst");
         SetClip(serialized, "crackClip", "crack_big");
         SetClip(serialized, "breakClip", "break_burst");
-        SetClips(serialized, "crunchClips", "crunch_01", "crunch_03", "crunch_04", "crunch_05", "crunch_06", "crunch_08");
+        SetClips(serialized, "crunchClips", "crunch_01", "crunch_02", "crunch_03", "crunch_04", "crunch_05", "crunch_06", "crunch_07", "crunch_08", "crunch_09");
+        SetClip(serialized, "rubLoopClip", "rub_loop_soft");
+        SetClips(serialized, "squishClips", "squish_01", "squish_02");
         serialized.ApplyModifiedProperties();
 
         EditorSceneManager.MarkSceneDirty(machine.gameObject.scene);
