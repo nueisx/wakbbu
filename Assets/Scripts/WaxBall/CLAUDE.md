@@ -320,12 +320,14 @@ Mixed 구현: 작은 판(Voronoi 셀)마다 무작위 값을 둔다. 셀의 `Pie
 - **세기·접촉** (`GloveGrip`): `IFingerCurlSource`(WeArtFingerCurl)의 Closure만 쓴다. 접촉 자리는 공 로컬 방향(`gloveThumbDirection` 등), Closure ≥ `gloveAirFistClosure`(0.85)이면 접촉 없음. 캘리브레이션은 PlayerPrefs(`WaxBall.GloveCalibration`).
 - **손 가림** (`WaxBallDepthOcclusion`): Meta Depth API. `WaxShell`이 가림을 지원한다. 손 제거는 끈다. 오브젝트 `DepthOcclusion`의 Occlusion On으로 켜고 끈다.
 - **진동 켜기/끄기** (`HapticsToggle`, Haptics 폴더).
+- **소리** (`WaxAudio.WaxBallAudio`, `Assets/Scripts/Audio/`): 상태·Crunched 이벤트를 구독해 공 위치에서 3D로 재생한다. wav는 `Assets/Audio/WakbbuAudio/`. 씬에는 `WaxBall/Add Sound To Scene`으로 붙인다.
 - 끄는 것: `BallCenterEstimator`, `HandContactAdapter`, `HandPinchGesture`(컴포넌트만 꺼 둔다). 트리거는 grip으로 쓰지 않는다.
 
 ### 오른손 컨트롤러 버튼 (Ball Hand = Left일 때)
 | 버튼 | 동작 |
 |---|---|
 | A | 리셋(새 공) |
+| 옆 그립 누른 채 A | 소리 켜기/끄기 (에디터: M 키) |
 | B | 진동 켜기/끄기 |
 | 트리거 | 위치 맞추기 (ALIGN ↔ FOLLOW 저장) |
 | 스틱 | 공 위치 미세 조정: 좌우·앞뒤 (머리 방향 기준) |
