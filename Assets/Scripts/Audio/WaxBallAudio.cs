@@ -58,13 +58,33 @@ namespace WaxAudio
         private AudioSource[] voices;
         private int nextVoice;
         private AudioSource loopSource;
+
+        // 원인 찾기용: 마지막으로 재생한 파일과 에디터 전용 개별 켜기/끄기(1 = Crunch, 2 = 섞는 반복음, 3 = squish)
+        private string lastClipName = "-";
+        private float lastClipTime = -1f;
+        private bool crunchEnabled = true;
+        private bool loopEnabled = true;
+        private bool squishEnabled = true;
         private float lastGrip;
         private float activity;
         private float nextSquishTime;
 
         public bool SoundOn { get => soundOn; set { soundOn = value; if (!soundOn) StopAllSounds(); } }
         public bool ShowAtTop => true;
-        public string DebugStatus => $"Sound: {(soundOn ? "ON" : "OFF")} (R-Grip + A)";
+        public string DebugStatus
+        {
+            get
+            {
+                string loop = loopSource != null && loopSource.isPlaying && loopSource.clip != null && loopSource.volume > 0.001f
+                    ? $"{loopSource.clip.name} {loopSource.volume:0.00}" : "-";
+                string age = lastClipTime >= 0f ? $" ({Time.unscaledTime - lastClipTime:0.0}s ago)" : "";
+                string text = $"Sound: {(soundOn ? "ON" : "OFF")} (R-Grip + A)\nLast: {lastClipName}{age} / Loop: {loop}";
+                if (Application.isEditor) text += $"\n[1] Crunch {OnOff(crunchEnabled)}  [2] Loop {OnOff(loopEnabled)}  [3] Squish {OnOff(squishEnabled)}";
+                return text;
+            }
+        }
+
+        private static string OnOff(bool on) => on ? "ON" : "OFF";
 
         private OVRInput.Controller ButtonController => Tuning.ballHand == BallHand.Left ? OVRInput.Controller.RTouch : OVRInput.Controller.LTouch;
 
@@ -129,7 +149,7 @@ namespace WaxAudio
         // 진동(WaxBallHapticsAdapter)과 같은 이벤트에서 같은 프레임에 재생한다.
         private void OnCrunched(WaxFinger finger, float strength)
         {
-            if (!soundOn) return;
+            if (!soundOn || !crunchEnabled) return;
             float jitter = 1f + Random.Range(-randomRange, randomRange);
             float volume = crunchVolume * Mathf.Lerp(1f, Mathf.Clamp01(strength), crunchStrengthInfluence) * (1f + Random.Range(-randomRange, randomRange));
             PlayOne(Pick(crunchClips), volume, jitter);
@@ -141,6 +161,13 @@ namespace WaxAudio
             if (Input.GetKeyDown(editorToggleKey)
                 || (OVRInput.Get(modifierButton, ButtonController) && OVRInput.GetDown(toggleButton, ButtonController)))
                 SoundOn = !soundOn;
+
+            if (Application.isEditor)
+            {
+                if (Input.GetKeyDown(KeyCode.Alpha1)) crunchEnabled = !crunchEnabled;
+                if (Input.GetKeyDown(KeyCode.Alpha2)) loopEnabled = !loopEnabled;
+                if (Input.GetKeyDown(KeyCode.Alpha3)) squishEnabled = !squishEnabled;
+            }
 
             UpdateMixSound();
         }
@@ -155,7 +182,7 @@ namespace WaxAudio
             activity = Mathf.Lerp(activity, Mathf.Clamp01(rate / rubFullActivity), 1f - Mathf.Exp(-dt * 8f));
             activity = Mathf.MoveTowards(activity, 0f, dt * 0.5f);
 
-            bool mixing = soundOn && stateMachine != null && stateMachine.State >= WaxBallState.Broken && rubLoopClip != null;
+            bool mixing = soundOn && stateMachine != null && stateMachine.State >= WaxBallState.Broken && rubLoopClip != null && loopEnabled;
             if (!mixing)
             {
                 if (loopSource.isPlaying) loopSource.Stop();
@@ -168,7 +195,7 @@ namespace WaxAudio
             loopSource.volume = Mathf.MoveTowards(loopSource.volume, targetVolume, dt * 4f);
             if (!loopSource.isPlaying) loopSource.Play();
 
-            if (activity > 0.3f && Time.unscaledTime >= nextSquishTime && squishClips != null && squishClips.Length > 0)
+            if (squishEnabled && activity > 0.3f && Time.unscaledTime >= nextSquishTime && squishClips != null && squishClips.Length > 0)
             {
                 PlayOne(Pick(squishClips), squishVolume * mixScale * (1f + Random.Range(-randomRange, randomRange)), 1f + Random.Range(-randomRange, randomRange));
                 nextSquishTime = Time.unscaledTime + Random.Range(0.5f, 1.5f) / (0.5f + activity);
@@ -181,6 +208,8 @@ namespace WaxAudio
             var source = voices[nextVoice];
             nextVoice = (nextVoice + 1) % voices.Length;
             source.pitch = pitch;
+            lastClipName = clip.name;
+            lastClipTime = Time.unscaledTime;
             source.PlayOneShot(clip, Mathf.Clamp01(volume * masterVolume));
         }
 
