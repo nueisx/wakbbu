@@ -35,6 +35,16 @@ public static class WaxBallGloveSceneBuilder
         WaxBallDevSceneBuilder.SetRef(anchor, "tuning", tuning);
         WaxBallDevSceneBuilder.SetRef(anchor, "ball", ball);
 
+        // 2. 쥐기 입력: 장갑 굽힘값만 쓴다. 굽힘 입력(WeArtFingerCurl)은 WeArtGlove 오브젝트에 있다(Add WEART To Quest Scene).
+        var contacts = machine.GetComponent<WaxBallContacts>();
+        var grip = root.AddComponent<GloveGrip>();
+        WaxBallDevSceneBuilder.SetRef(grip, "tuning", tuning);
+        WaxBallDevSceneBuilder.SetRef(grip, "contacts", contacts);
+        var glove = GameObject.Find("WeArtGlove");
+        var curl = glove != null ? glove.GetComponent("WeArtFingerCurl") : null;
+        if (curl != null) WaxBallDevSceneBuilder.SetRef(grip, "curlSource", curl);
+        else Debug.LogWarning("WeArtGlove 오브젝트의 WeArtFingerCurl을 찾지 못했다. 먼저 WaxBall > Add WEART To Quest Scene을 실행한다. GloveGrip의 Curl Source가 비어 있다.");
+
         // 손가락 인식으로 공 위치와 접촉을 정하던 입력은 끈다(오브젝트는 그대로 두어 기록 도구가 손 상태를 계속 읽는다).
         foreach (var behaviour in new Behaviour[]
                  {
