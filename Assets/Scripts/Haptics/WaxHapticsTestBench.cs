@@ -13,6 +13,9 @@ namespace WaxHaptics
     [RequireComponent(typeof(WaxHapticsPlayer))]
     public class WaxHapticsTestBench : MonoBehaviour
     {
+        [Tooltip("켜면 시작부터 손 모드(장갑 굽힘으로 진행). H로 바꿀 수 있음")]
+        public bool startInHandMode = true;
+
         [Header("키 모드")]
         public float gripSpeed = 0.35f;     // G 누를 때 초당 grip 증가
         public float keyMixPerSec = 0.15f;  // K 누를 때 초당 섞임 증가
@@ -20,7 +23,9 @@ namespace WaxHaptics
         [Header("깨짐 / 섞임")]
         public float breakAtGrip = 0.85f;   // 팀 상태머신 Broken 기준과 같게
         [Tooltip("다 섞이려면 손가락 굽힘을 총 얼마나 움직여야 하나 (세 손가락 합)")]
-        public float kneadAmountToMix = 3f;
+        public float kneadAmountToMix = 6f;
+        [Tooltip("떨림 무시 구간: 손가락 굽힘이 마지막 인정 값에서 이만큼 안 움직이면 주무름으로 안 셈 (팀 GloveGrip의 gloveJitterDeadZone과 같은 방식)")]
+        public float jitterDeadZone = 0.05f;
         [Tooltip("한 손가락이 이만큼 움직일 때마다 바삭 한 번")]
         public float crunchStep = 0.06f;
         [Tooltip("손가락별 바삭 최소 간격(초)")]
@@ -49,6 +54,7 @@ namespace WaxHaptics
             _glove = GetComponent<WaxGripFromGlove>();
             if (!_glove) _glove = gameObject.AddComponent<WaxGripFromGlove>();
             _all = (TextureType[])Enum.GetValues(typeof(TextureType));
+            _handMode = startInHandMode;
         }
 
         private void Update()
@@ -58,6 +64,7 @@ namespace WaxHaptics
             if (Input.GetKeyDown(KeyCode.O)) { _glove.CaptureOpen(); _last = $"open = {_glove.openClosure:0.00}"; }
             if (Input.GetKeyDown(KeyCode.P)) { _glove.CaptureSqueeze(); _last = $"squeeze = {_glove.squeezeClosure:0.00}"; }
             if (Input.GetKeyDown(KeyCode.R)) { ResetAll(); _last = "RESET"; }
+            if (Input.GetKeyDown(KeyCode.L) && WeArtController.Instance != null) { WeArtController.Instance.StartDeviceAndCalibration(); _last = "CALIBRATING... open hand, hold still 3s"; }
             if (Input.GetKeyDown(KeyCode.X)) { _audition = false; _p.StopAll(); _last = "STOP"; }
 
             float[] closure = { _glove.ThumbClosure, _glove.IndexClosure, _glove.MiddleClosure };
@@ -85,8 +92,11 @@ namespace WaxHaptics
                     float total = 0f;
                     for (int i = 0; i < 3; i++)
                     {
-                        float d = Mathf.Abs(closure[i] - _lastClosure[i]);
-                        _lastClosure[i] = closure[i];
+                        float raw = closure[i] - _lastClosure[i];
+                        if (Mathf.Abs(raw) > 0.5f) { _lastClosure[i] = closure[i]; continue; } // 한 프레임에 값이 확 튐(장갑 값 끊김) → 주무름으로 안 셈
+                        if (Mathf.Abs(raw) < jitterDeadZone) continue;           // 떨림은 무시 (손이 멈추면 진동도 멈춤)
+                        float d = Mathf.Abs(raw) - jitterDeadZone;               // 넘은 만큼만 따라감
+                        _lastClosure[i] += Mathf.Sign(raw) * d;
                         total += d;
                         _acc[i] += d;
                         if (_acc[i] >= crunchStep && Time.time - _lastCrunch[i] >= crunchMinInterval)
@@ -108,7 +118,7 @@ namespace WaxHaptics
                         _p.PlayCrunch((HapticFinger)UnityEngine.Random.Range(0, 3), Mathf.Clamp01(_strength * UnityEngine.Random.Range(0.6f, 1.2f)));
                     }
                 }
-                _p.SetMixProgress(_mix);
+                _p.SetMixProgress(_mix, !_handMode || _glove.Grip01 > 0.05f);
             }
 
             // ---- 손가락별 한 번 (키) ----
@@ -118,12 +128,12 @@ namespace WaxHaptics
             if (Input.GetKeyDown(KeyCode.B)) { _p.PlayBreak(); _last = "BREAK (manual)"; }
 
             // ---- 튜닝 ----
-            if (Input.GetKeyDown(KeyCode.LeftBracket)) _p.shellMaxForce = Mathf.Max(0f, _p.shellMaxForce - 0.1f);
-            if (Input.GetKeyDown(KeyCode.RightBracket)) _p.shellMaxForce = Mathf.Min(1f, _p.shellMaxForce + 0.1f);
-            if (Input.GetKeyDown(KeyCode.Alpha4)) _p.breakPulseCount = Mathf.Max(1, _p.breakPulseCount - 1);
-            if (Input.GetKeyDown(KeyCode.Alpha5)) _p.breakPulseCount = Mathf.Min(6, _p.breakPulseCount + 1);
-            if (Input.GetKeyDown(KeyCode.Alpha6)) _p.breakPulseSec = Mathf.Max(0.02f, _p.breakPulseSec - 0.01f);
-            if (Input.GetKeyDown(KeyCode.Alpha7)) _p.breakPulseSec = Mathf.Min(0.3f, _p.breakPulseSec + 0.01f);
+            if (Input.GetKeyDown(KeyCode.LeftBracket)) _p.hardForce = Mathf.Max(0f, _p.hardForce - 0.1f);
+            if (Input.GetKeyDown(KeyCode.RightBracket)) _p.hardForce = Mathf.Min(1f, _p.hardForce + 0.1f);
+            if (Input.GetKeyDown(KeyCode.Alpha4)) _p.breakPulses = Mathf.Max(1, _p.breakPulses - 1);
+            if (Input.GetKeyDown(KeyCode.Alpha5)) _p.breakPulses = Mathf.Min(10, _p.breakPulses + 1);
+            if (Input.GetKeyDown(KeyCode.Alpha6)) _p.breakPulseLen = Mathf.Max(0.02f, _p.breakPulseLen - 0.01f);
+            if (Input.GetKeyDown(KeyCode.Alpha7)) _p.breakPulseLen = Mathf.Min(0.3f, _p.breakPulseLen + 0.01f);
             if (Input.GetKeyDown(KeyCode.Minus)) kneadAmountToMix = Mathf.Max(0.5f, kneadAmountToMix - 0.5f);
             if (Input.GetKeyDown(KeyCode.Equals)) kneadAmountToMix = Mathf.Min(10f, kneadAmountToMix + 0.5f);
             if (Input.GetKeyDown(KeyCode.Q)) _strength = Mathf.Clamp01(_strength - 0.1f);
@@ -180,13 +190,13 @@ namespace WaxHaptics
             GUILayout.Label(conn);
             GUILayout.Label($"MODE: {(_handMode ? "HAND" : "KEY (G/K)")}   closure T {_glove.ThumbClosure:0.00} I {_glove.IndexClosure:0.00} M {_glove.MiddleClosure:0.00}   open {_glove.openClosure:0.00} squeeze {_glove.squeezeClosure:0.00}");
             GUILayout.Label($"STAGE: {Stage()}");
-            GUILayout.Label($"grip {_grip:0.00} / break at {breakAtGrip:0.00}   force {_p.CurrentForce:0.00}   hardness {_p.shellMaxForce:0.0}");
+            GUILayout.Label($"grip {_grip:0.00} / break at {breakAtGrip:0.00}   force {_p.CurrentForce:0.00}   hardness {_p.hardForce:0.0}");
             GUILayout.Label($"MIX {_mix * 100f:0}%  [{new string('#', Mathf.RoundToInt(_mix * 20))}{new string('.', 20 - Mathf.RoundToInt(_mix * 20))}]   knead to mix {kneadAmountToMix:0.0}");
             GUILayout.Label($"textures  coarse={_p.crunchTexture}  fine={_p.fineTexture}  soft={_p.softTexture}");
-            GUILayout.Label($"break={_p.breakTexture} x{_p.breakPulseCount} {_p.breakPulseSec:0.00}s   audition [{_auditionIdx}] {_all[_auditionIdx]} playing={_audition}");
+            GUILayout.Label($"break={_p.breakTexture} x{_p.breakPulses} {_p.breakPulseLen:0.00}s   audition [{_auditionIdx}] {_all[_auditionIdx]} playing={_audition}");
             GUILayout.Label("last: " + _last);
             GUILayout.Space(6);
-            GUILayout.Label("H: hand/key mode   O: record open hand   P: record squeeze   R: reset");
+            GUILayout.Label("L: calibrate   H: hand/key mode   O: record open hand   P: record squeeze   R: reset");
             GUILayout.Label("KEY mode: G hold = squeeze → break,  K hold = knead (mix up)");
             GUILayout.Label("[ ]: hardness -/+   4/5: break pulses -/+   6/7: pulse len -/+   F: force on/off");
             GUILayout.Label("- =: knead amount to mix -/+   Q/E: key strength -/+   1/2/3: one crunch");

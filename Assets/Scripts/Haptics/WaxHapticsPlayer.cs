@@ -25,9 +25,25 @@ namespace WaxHaptics
         [SerializeField] private WeArtHapticObject index;
         [SerializeField] private WeArtHapticObject middle;
 
+        [Header("★ 12/17 Quest 피드백 반영 (이 칸이 우선)")]
+        [Tooltip("① 쥐는 동안 껍질 저항. 너무 세면 손가락이 덜 굽혀져서 깨짐이 늦게 온다")]
+        [Range(0f, 1f)] public float hardForce = 0.5f;
+        [Tooltip("① 깨지기 직전(Cracked→Broken 사이) 저항을 여기까지 줄여서 손가락이 바로 굽혀지게 함 → 깨짐 딜레이 감소")]
+        [Range(0f, 1f)] public float hardForceNearBreak = 0.15f;
+        [Tooltip("③ 깨질 때 연타 횟수 (\"빡빡빡빡빡\")")]
+        [Range(1, 10)] public int breakPulses = 5;
+        [Tooltip("③ 연타 한 번 길이(초)")]
+        [Range(0.02f, 0.3f)] public float breakPulseLen = 0.07f;
+        [Tooltip("③ 연타 사이 쉬는 시간(초)")]
+        [Range(0f, 0.2f)] public float breakPulseGap = 0.04f;
+        [Tooltip("④ 주무를 때 진동 최소 세기 (0~100). 처음엔 확실히 느껴지게")]
+        [Range(0f, 100f)] public float kneadMinVolume = 50f;
+        [Tooltip("④ 다 섞였을 때 세기 배율. 섞임 0→1 동안 1 → 이 값으로 점점 줄어듦")]
+        [Range(0f, 1f)] public float kneadEndScale = 0.35f;
+
         [Header("① 쥐기 시작: 단단한 껍질")]
         [Tooltip("껍질의 단단함. 쥐는 동안 이 힘으로 일정하게 버틴다")]
-        [Range(0f, 1f)] public float shellMaxForce = 0.8f;
+        [HideInInspector] public float shellMaxForce = 0.8f; // 사용 안 함 → hardForce
         [Tooltip("이 grip부터 껍질에 닿은 것으로 본다 (팀 상태머신 Pressed 기준)")]
         [Range(0f, 1f)] public float pressStartGrip = 0.15f;
         [Tooltip("끄면 껍질 저항(Force)을 안 쓰고 진짜 공의 저항에만 맡긴다")]
@@ -57,11 +73,11 @@ namespace WaxHaptics
         public TextureType breakTexture = TextureType.Click;
         [Range(0f, 100f)] public float breakVolume = 100f;
         [Tooltip("파삭 연타 횟수 (\"딱-딱-딱\")")]
-        [Range(1, 6)] public int breakPulseCount = 2;
+        [HideInInspector] public int breakPulseCount = 2; // 사용 안 함 → breakPulses
         [Tooltip("연타 한 번의 길이(초)")]
-        [Range(0.02f, 0.3f)] public float breakPulseSec = 0.08f;
+        [HideInInspector] public float breakPulseSec = 0.08f; // 사용 안 함 → breakPulseLen
         [Tooltip("연타 사이 쉬는 시간(초)")]
-        [Range(0f, 0.2f)] public float breakGapSec = 0.03f;
+        [HideInInspector] public float breakGapSec = 0.03f; // 사용 안 함 → breakPulseGap
         [Tooltip("파삭과 동시에 저항을 0까지 빼는 시간(초). 짧을수록 '쑥' 꺼지는 느낌")]
         [Range(0f, 1f)] public float forceReleaseSec = 0f;
 
@@ -94,17 +110,19 @@ namespace WaxHaptics
         [Tooltip("잘게: 사이 쉬는 시간(초)")]
         [Range(0.01f, 0.1f)] public float fineGapSec = 0.02f;
         [Tooltip("잘게: 세기 배율")]
-        [Range(0f, 1f)] public float fineVolumeScale = 0.7f;
+        [HideInInspector] public float fineVolumeScale = 0.7f; // 사용 안 함 → kneadEndScale
         [Tooltip("말랑: 길게 '우웅' 길이(초)")]
         [Range(0.1f, 1f)] public float softLongSec = 0.35f;
 
         [Header("④-3 깨진 뒤 ~ 다 섞일 때까지 손끝 저항")]
         [Tooltip("깨진 직후 남는 약한 저항 ('덜 말랑'). 섞일수록 0으로 줄어든다")]
         [Range(0f, 1f)] public float brokenFirmForce = 0.3f;
+        [Tooltip("다 섞여도 쥐고 있는 동안 남는 최소 저항")]
+        [Range(0f, 1f)] public float brokenMinForce = 0.1f;
         [Tooltip("말랑 단계(Soft From 이후) 진동 세기 배율 - 아주 약하게")]
-        [Range(0f, 1f)] public float softEndVolumeScale = 0.12f;
-        [Tooltip("다 섞인 뒤(100%)에는 진동을 아예 끔")]
-        public bool silentWhenMixed = true;
+        [HideInInspector] public float softEndVolumeScale = 0.3f; // 사용 안 함 → kneadEndScale
+        [Tooltip("켜면 다 섞인 뒤(100%)에는 진동을 끔. 끄면 주무르는 동안 말랑 진동이 계속 남")]
+        public bool silentWhenMixed = false;
         [Tooltip("깨진 뒤 손끝에 남기는 약한 저항 (0이면 없음)")]
         [Range(0f, 1f)] public float afterBreakForce = 0f;
 
@@ -163,7 +181,9 @@ namespace WaxHaptics
             }
             Holding = holding;
 
-            SetForceAll(holding && useShellForce ? shellMaxForce : 0f);
+            float ease = Mathf.InverseLerp(crackStartGrip, breakGrip, grip);            // 깨지기 직전에 저항을 빼서 손가락이 바로 굽혀지게
+            float hold = Mathf.Lerp(hardForce, hardForceNearBreak, ease);
+            SetForceAll(holding && useShellForce ? hold : 0f);
 
             if (holding && useCreak && grip >= crackStartGrip && Time.time >= _nextCreakTime)
             {
@@ -222,12 +242,12 @@ namespace WaxHaptics
 
         private IEnumerator BreakRoutine()
         {
-            for (int p = 0; p < breakPulseCount; p++)
+            for (int p = 0; p < breakPulses; p++)
             {
                 foreach (var h in _fingers) SetTexture(h, true, breakTexture, breakVolume);
-                yield return new WaitForSeconds(breakPulseSec);
+                yield return new WaitForSeconds(breakPulseLen);
                 foreach (var h in _fingers) SetTexture(h, false, breakTexture, breakVolume);
-                if (p < breakPulseCount - 1 && breakGapSec > 0f) yield return new WaitForSeconds(breakGapSec);
+                if (p < breakPulses - 1 && breakPulseGap > 0f) yield return new WaitForSeconds(breakPulseGap);
             }
             if (MixOn) foreach (var h in _fingers) SetTexture(h, true, mixTexture, mixVolume);
             _breakRoutine = null;
@@ -240,7 +260,7 @@ namespace WaxHaptics
         {
             MixProgress = Mathf.Clamp01(progress);
             if (_releaseRoutine != null || _breakRoutine != null || Holding) return; // 파삭(쑥 꺼짐) 끝난 뒤부터
-            float firm = Mathf.Max(brokenFirmForce, afterBreakForce) * (1f - MixProgress); // 섞일수록 0으로
+            float firm = Mathf.Lerp(Mathf.Max(brokenFirmForce, afterBreakForce), brokenMinForce, MixProgress); // 섞일수록 최소값까지
             SetForceAll(touching ? firm : 0f);
         }
 
@@ -251,13 +271,14 @@ namespace WaxHaptics
         public void PlayCrunch(HapticFinger finger, float strength)
         {
             float p = MixProgress;
-            float baseVol = Mathf.Lerp(crunchMinVolume, crunchMaxVolume, Mathf.Clamp01(strength));
+            float baseVol = Mathf.Lerp(kneadMinVolume, crunchMaxVolume, Mathf.Clamp01(strength))
+                            * Mathf.Lerp(1f, kneadEndScale, p);                              // 주무를수록 점점 약해짐 (단계 바뀔 때 뚝 끊기지 않게)
             int i = (int)finger;
             if (p >= 1f && silentWhenMixed) return;                                                    // 다 섞임: 진동 없음 (공 자체가 말랑)
             if (p >= softFrom)
-                StartPattern(i, softTexture, baseVol * softEndVolumeScale, softLongSec, 1, 0f);       // 말랑: 아주 약하게 길게 "우웅"
+                StartPattern(i, softTexture, baseVol, softLongSec, 1, 0f);       // 말랑: 아주 약하게 길게 "우웅"
             else if (p >= fineFrom)
-                StartPattern(i, fineTexture, baseVol * fineVolumeScale, finePulseSec, finePulseCount, fineGapSec); // 잘게: "타다닥"
+                StartPattern(i, fineTexture, baseVol, finePulseSec, finePulseCount, fineGapSec); // 잘게: "타다닥"
             else
                 StartPattern(i, crunchTexture, baseVol, coarsePulseSec, 1, 0f);                        // 굵게: 센 "탁"
         }
