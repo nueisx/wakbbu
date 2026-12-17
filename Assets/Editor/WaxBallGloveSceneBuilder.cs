@@ -80,6 +80,12 @@ public static class WaxBallGloveSceneBuilder
             serialized.ApplyModifiedProperties();
         }
 
+        // WEART 가상 손 숨기기, 연결 화면을 눈앞 1m에 놓고 연결되면 숨기기
+        var placer = root.AddComponent<WeArtUiPlacer>();
+        var autoConnect = Object.FindObjectOfType<WaxHaptics.WeArtAutoConnect>(true);
+        if (autoConnect != null) WaxBallDevSceneBuilder.SetRef(placer, "autoConnect", autoConnect);
+        else Debug.LogWarning("WeArtAutoConnect를 찾지 못했다. 연결되면 연결 화면을 숨기는 기능이 동작하지 않는다.");
+
         // 3. 진동 켜기/끄기(오른손 B). 기록은 옆 그립 + B로 옮긴다.
         var toggle = root.AddComponent<WaxHaptics.HapticsToggle>();
         WaxBallDevSceneBuilder.SetRef(toggle, "tuning", tuning);
