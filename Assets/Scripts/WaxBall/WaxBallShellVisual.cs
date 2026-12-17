@@ -51,6 +51,8 @@ namespace WaxBall
         private static readonly int CellTexId = Shader.PropertyToID("_CellTex");
         private static readonly int DebugProbesId = Shader.PropertyToID("_DebugProbes");
         private static readonly int PlateScaleId = Shader.PropertyToID("_PlateScale");
+        private static readonly int CrackBranchesId = Shader.PropertyToID("_CrackBranches");
+        private static readonly int CrackBranchLengthId = Shader.PropertyToID("_CrackBranchLength");
         private static readonly int Crack1AId = Shader.PropertyToID("_Crack1A");
         private static readonly int Crack1BId = Shader.PropertyToID("_Crack1B");
         private static readonly int Crack2AId = Shader.PropertyToID("_Crack2A");
@@ -233,6 +235,8 @@ namespace WaxBall
             block.SetFloat(MixAmountId, stateMachine.MixProgress);
             block.SetVector(DentDirId, dentDirection);
             block.SetFloat(DentAmountId, dentAmount);
+            block.SetFloat(CrackBranchesId, local ? Tuning.crackBranches : 0f);
+            block.SetFloat(CrackBranchLengthId, Tuning.crackBranchLength);
             block.SetVector(Crack1AId, a1);
             block.SetVector(Crack1BId, crack1B);
             block.SetVector(Crack2AId, a2);

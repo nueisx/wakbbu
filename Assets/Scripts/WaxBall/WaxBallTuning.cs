@@ -258,6 +258,13 @@ namespace WaxBall
         [Tooltip("의심 값이 이 프레임 수 넘게 계속되면 진짜 움직임으로 인정하고 새 위치에서 다시 시작한다(필터가 고착되지 않게).")]
         [Range(1, 30)] public int fingertipRejectFrames = 6;
 
+        [Header("균열 갈래")]
+        [Tooltip("Cracked에서 첫 번째 균열(가장 센 손가락 자리) 주변으로 퍼지는 곁가지 수(0~2). 시작점에서 서로 다른 방향으로 가는 금이 늘어 2~3갈래로 보인다. 0이면 줄 하나.")]
+        [Range(0, 2)] public int crackBranches = 2;
+
+        [Tooltip("곁가지 길이: 본 균열 길이에 대한 비율.")]
+        [Range(0.2f, 1f)] public float crackBranchLength = 0.6f;
+
         [Header("섞일수록 전체로 퍼짐")]
         [Tooltip("Broken 이후 주무를 때 세기 변화량 1당 \"공 전체로 퍼진 정도\"(0~1)가 늘어나는 양. 퍼진 정도가 올라가면 손가락에서 먼 판(윗면, 앞면 포함)도 문턱이 낮은 것부터 깨진다. 0이면 꺼진다(손가락 주변만 깨짐).")]
         [Range(0f, 0.3f)] public float mixSpreadPerKnead = 0.06f;
