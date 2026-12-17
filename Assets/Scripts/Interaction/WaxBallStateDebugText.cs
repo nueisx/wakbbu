@@ -148,7 +148,7 @@ namespace Interaction
             string text = "";
             foreach (var status in extraStatus)
             {
-                if (status.ShowAtTop) text += status.DebugStatus + "\n";
+                if (status.ShowAtTop && !string.IsNullOrEmpty(status.DebugStatus)) text += status.DebugStatus + "\n";
             }
             text += $"State: {stateMachine.State}{(stateMachine.AwaitingRelease ? " (release to restart)" : "")}\nGrip: {stateMachine.Grip:0.00}  Mix: {stateMachine.MixProgress:P0}\nCrunch: {crunchCount} (T {crunchPerFinger[0]} I {crunchPerFinger[1]} M {crunchPerFinger[2]}), {crunchTimes.Count}/s{CrunchProgressText()}";
 
@@ -156,7 +156,7 @@ namespace Interaction
             if (estimator != null) text += "\n" + BallText();
             foreach (var status in extraStatus)
             {
-                if (!status.ShowAtTop) text += "\n" + status.DebugStatus;
+                if (!status.ShowAtTop && !string.IsNullOrEmpty(status.DebugStatus)) text += "\n" + status.DebugStatus;
             }
 
             if (showFps)

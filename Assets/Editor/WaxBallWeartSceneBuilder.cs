@@ -10,7 +10,7 @@ using WaxHaptics;
 /// 다시 실행해도 중복되지 않는다(이전에 넣은 WEART 오브젝트를 지우고 새로 넣는다). Create Quest WaxBall Scene을 다시 실행하면 이 구성도 지워지므로 이 메뉴를 다시 실행한다.
 /// 넣는 것:
 /// 1. SDK의 WEART.prefab(WeArtController, 연결 화면, 캘리브레이션 화면). SDK 메뉴 "WEART/Add Weart Startup Components"와 같은 프리팹이다.
-///    Device Generation(TD / TD_Pro)은 씬의 WeArtController Inspector에서 바꾼다.
+///    Device Generation은 이 메뉴가 항상 TD로 설정한다.
 /// 2. WeArtGlove 오브젝트: 장갑 자동 연결(WeArtAutoConnect), 손가락으로 연결 화면 누르기(WorldCanvasPoke).
 /// 3. 공에 햅틱 출력(WaxHapticsPlayer, WaxBallHapticsAdapter).
 /// 4. 굽힘 입력 자리: HandContactAdapter의 Glove Curl Source. 팀이 WaxHaptics.WeArtFingerCurl을 만들어 두었으면 자동으로 붙이고, 없으면 비워 둔다(비어 있으면 Quest 굽힘값을 쓴다).
@@ -51,6 +51,7 @@ public static class WaxBallWeartSceneBuilder
         var wear = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
         wear.transform.position = ball.transform.position + WeartOffsetFromBall;
         HideVirtualHands(wear);
+        SetDeviceGenerationTd(wear);
 
         // 2. 장갑 연결 보조
         var glove = new GameObject("WeArtGlove");
@@ -95,8 +96,24 @@ public static class WaxBallWeartSceneBuilder
         EditorSceneManager.MarkSceneDirty(wear.scene);
         Selection.activeGameObject = glove;
         Debug.Log("WEART를 Quest 씬에 넣었다. 장갑을 끼는 손: " + tuning.ballHand + "(WaxBallTuning의 Ball Hand). "
-                  + "Device Generation은 씬의 WeArtController Inspector에서 바꾼다. " + curlMessage
+                  + "Device Generation은 TD로 설정했다. " + curlMessage
                   + " 씬을 저장한 뒤 빌드한다. SDK 프리팹의 화면 배치는 Quest에서 보고 맞춘다.");
+    }
+
+    // 이 메뉴는 Device Generation을 항상 TD(0)로 맞춘다(Inspector에서 손으로 바꾸지 않아도 된다).
+    private static void SetDeviceGenerationTd(GameObject wear)
+    {
+        foreach (var behaviour in wear.GetComponentsInChildren<MonoBehaviour>(true))
+        {
+            if (behaviour == null || behaviour.GetType().Name != "WeArtController") continue;
+            var serialized = new SerializedObject(behaviour);
+            var property = serialized.FindProperty("_deviceGeneration");
+            if (property == null) continue;
+            property.intValue = 0; // DeviceGeneration.TD
+            serialized.ApplyModifiedProperties();
+            return;
+        }
+        Debug.LogWarning("WeArtController의 _deviceGeneration을 찾지 못했다. Device Generation을 Inspector에서 TD로 바꾼다.");
     }
 
     private static string GetPath(Transform t)

@@ -26,6 +26,8 @@ Shader "WaxBall/WaxShell"
 
         [Header(Crack)]
         _CrackAmounts("Crack Amounts (x: 첫 번째 균열, y: 두 번째 균열)", Vector) = (0, 0, 0, 0)
+        _CrackBranches("Crack Branches (0~2, 첫 균열 곁가지 수)", Range(0, 2)) = 2
+        _CrackBranchLength("Crack Branch Length", Range(0.2, 1)) = 0.6
         _CrackLength("Crack Length (한쪽 끝까지 호의 비율)", Range(0.1, 0.8)) = 0.35
         _GapWidth("Gap Width (가장 넓을 때 반폭, 구 반지름 기준)", Range(0.01, 0.3)) = 0.1
         _Crack1A("Crack 1 Start(xyz) / Length", Vector) = (-0.25, 0.2, -1, 1)
@@ -78,12 +80,20 @@ Shader "WaxBall/WaxShell"
             Name "ForwardLit"
             Tags { "LightMode" = "UniversalForward" }
 
+            // 깊이 가림(Depth API)이 켜져 있으면 손 같은 가까운 물체가 공 앞에 있는 픽셀은 알파 0으로 만들어 패스스루가 보이게 한다.
+            // 꺼져 있으면(키워드 없음) 알파는 항상 1이라서 불투명 공과 같다.
+            Blend One OneMinusSrcAlpha, One OneMinusSrcAlpha
+
             HLSLPROGRAM
             #pragma vertex vert
             #pragma fragment frag
             #pragma shader_feature_local _ _DEBUG_CELLS
+            #pragma multi_compile _ HARD_OCCLUSION SOFT_OCCLUSION
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+            #include "Packages/com.meta.xr.sdk.core/Shaders/EnvironmentDepth/URP/EnvironmentOcclusionURP.hlsl"
+
+            float _WaxDepthMargin; // 전역(WaxBallDepthOcclusion이 Tuning 값을 넣는다): 가상 공 표면보다 이만큼 이상 앞의 물체만 공을 가린다(m)
 
             CBUFFER_START(UnityPerMaterial)
                 half4 _ShellColor;
@@ -91,6 +101,8 @@ Shader "WaxBall/WaxShell"
                 half4 _ClayShade;
                 float4 _CrackAmounts;
                 float _CrackLength;
+                float _CrackBranches;
+                float _CrackBranchLength;
                 float _GapWidth;
                 float4 _Crack1A;
                 float4 _Crack1B;
@@ -409,6 +421,9 @@ Shader "WaxBall/WaxShell"
                 // 균열 두 줄. 시작점과 길이는 C#이 정한다(접촉점을 쓰면 손가락 아래에서 시작한다).
                 Gap crack1 = Crack(q, _Crack1A, _Crack1B, _CrackAmounts.x);
                 Gap crack2 = Crack(q, _Crack2A, _Crack2B, _CrackAmounts.y);
+                // 첫 균열의 시작점(손가락 자리)에서 다른 방향으로 가는 곁가지. 짧고 가늘어서 2~3갈래로 보인다.
+                Gap branch1 = Crack(q, float4(_Crack1A.xyz, _Crack1A.w * _CrackBranchLength), float4(_Crack1B.x + 1.1, _Crack1B.y, _Crack1B.z + 13.7, _Crack1B.w * 0.8), _CrackAmounts.x * step(0.5, _CrackBranches));
+                Gap branch2 = Crack(q, float4(_Crack1A.xyz, _Crack1A.w * _CrackBranchLength * 0.8), float4(_Crack1B.x - 1.3, _Crack1B.y, _Crack1B.z + 27.1, _Crack1B.w * 0.7), _CrackAmounts.x * step(1.5, _CrackBranches));
 
                 // Broken: 큰 판 사이 틈 + 큰 판 안에 하나씩 생기는 작은 판 경계. 파손은 판(셀) 단위다.
                 float fineScale = _PlateScale * _FineScaleMul;
@@ -431,10 +446,10 @@ Shader "WaxBall/WaxShell"
                 Gap plate0 = PlateGap(q, plateCells, _PlateScale, plateGate, 1.0, 3.1, 0.0, brokenA, max(mixA, mixB));
                 Gap plate1 = PlateGap(q, fineCells, fineScale, fineGate, 0.6, 8.9, 1.0, brokenA, mixA);
 
-                float cover = max(max(crack1.cover, crack2.cover), max(plate0.cover, plate1.cover));
-                float cavity = max(max(crack1.cavity, crack2.cavity), max(plate0.cavity, plate1.cavity));
-                float rim = max(max(crack1.rim, crack2.rim), max(plate0.rim, plate1.rim));
-                float3 shift = crack1.shift + crack2.shift + plate0.shift + plate1.shift;
+                float cover = max(max(max(crack1.cover, crack2.cover), max(branch1.cover, branch2.cover)), max(plate0.cover, plate1.cover));
+                float cavity = max(max(max(crack1.cavity, crack2.cavity), max(branch1.cavity, branch2.cavity)), max(plate0.cavity, plate1.cavity));
+                float rim = max(max(max(crack1.rim, crack2.rim), max(branch1.rim, branch2.rim)), max(plate0.rim, plate1.rim));
+                float3 shift = crack1.shift + crack2.shift + branch1.shift + branch2.shift + plate0.shift + plate1.shift;
 
                 // 손가락 쪽 오목한 면은 법선도 중심 쪽으로 살짝 기울인다.
                 float3 dentDir = normalize(_DentDir.xyz);
@@ -468,7 +483,11 @@ Shader "WaxBall/WaxShell"
                 half3 edge = edgeTint * (pow(grazing, _FresnelPower) * _FresnelStrength
                                          + smoothstep(0.78, 0.97, grazing) * _CasingEdge * 0.4);
 
-                return half4(albedo * diffuse + edge, 1);
+                half4 color = half4(albedo * diffuse + edge, 1);
+                // 공 표면을 카메라 쪽으로 _WaxDepthMargin만큼 당겨서 비교한다. 진짜 공 표면(가상 공 바로 안쪽)이 공을 흐리게 가리지 않는다.
+                float3 occlusionPos = input.positionWS + normalize(_WorldSpaceCameraPos - input.positionWS) * _WaxDepthMargin;
+                META_DEPTH_OCCLUDE_OUTPUT_PREMULTIPLY_WORLDPOS(occlusionPos, color, 0);
+                return color;
             }
             ENDHLSL
         }

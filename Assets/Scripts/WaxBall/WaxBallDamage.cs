@@ -32,6 +32,8 @@ namespace WaxBall
         private float maxSpreadDegrees => Tuning.maxSpreadDegrees;
         private float rebindAngleDegrees => Tuning.rebindAngleDegrees;
         private float brokenRampDuration => Tuning.brokenRampDuration;
+        private float spreadFill; // 0~1, 주무를수록 늘고 줄지 않는다. 손가락에서 먼 판까지 깨지게 하는 전체 영향
+        private float maxKneadStep; // 이번 프레임 손가락 중 가장 많이 움직인 변화량
 
         public const int MaxSpots = 16;
 
@@ -168,6 +170,9 @@ namespace WaxBall
 
             if (broken)
             {
+                maxKneadStep = 0f;
+                for (int i = 0; i < fingerKneadStep.Length; i++) maxKneadStep = Mathf.Max(maxKneadStep, fingerKneadStep[i]);
+                spreadFill = Mathf.Min(1f, spreadFill + maxKneadStep * Tuning.mixSpreadPerKnead * Tuning.kneadSpeedScale);
                 brokenRamp = Mathf.MoveTowards(brokenRamp, 1f, dt / brokenRampDuration);
                 UpdateCells();
             }
@@ -230,6 +235,9 @@ namespace WaxBall
                 for (int i = 0; i < MaxSpots; i++)
                     if (spots[i].used) influence = Mathf.Max(influence, Influence(i, direction));
 
+                // 주무를수록 손가락에서 먼 판(윗면, 앞면)까지 깨진다: 전체 영향(spreadFill)이 문턱을 넘는 판부터.
+                influence = Mathf.Max(influence, spreadFill);
+
                 float target = Mathf.Clamp01((influence * brokenRamp - (0.15f + 0.7f * cellMap.CellHash[c])) * 6f);
                 if (target > cellBroken[c]) cellBroken[c] = target;
 
@@ -243,7 +251,8 @@ namespace WaxBall
                         if (s < 0 || fingerKneadStep[f] <= step) continue;
                         if (Influence(s, direction) >= 0.5f) step = fingerKneadStep[f];
                     }
-                    cellKnead[c] += step;
+                    // 손가락에서 멀어도 주무르는 만큼 조금 섞인다(공 전체가 점토와 섞인 모습이 되도록).
+                    cellKnead[c] += Mathf.Max(step, maxKneadStep * Tuning.mixSpreadKneadShare) * Tuning.kneadSpeedScale;
                 }
 
                 changed |= cellMap.SetState(c, cellBroken[c], CellMix(c));
@@ -406,6 +415,8 @@ namespace WaxBall
 
         private void ClearAll()
         {
+            spreadFill = 0f;
+            maxKneadStep = 0f;
             for (int i = 0; i < MaxSpots; i++) spots[i] = default;
             for (int i = 0; i < fingerSpot.Length; i++)
             {

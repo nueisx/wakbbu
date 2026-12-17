@@ -51,6 +51,8 @@ namespace WaxBall
         private static readonly int CellTexId = Shader.PropertyToID("_CellTex");
         private static readonly int DebugProbesId = Shader.PropertyToID("_DebugProbes");
         private static readonly int PlateScaleId = Shader.PropertyToID("_PlateScale");
+        private static readonly int CrackBranchesId = Shader.PropertyToID("_CrackBranches");
+        private static readonly int CrackBranchLengthId = Shader.PropertyToID("_CrackBranchLength");
         private static readonly int Crack1AId = Shader.PropertyToID("_Crack1A");
         private static readonly int Crack1BId = Shader.PropertyToID("_Crack1B");
         private static readonly int Crack2AId = Shader.PropertyToID("_Crack2A");
@@ -233,11 +235,20 @@ namespace WaxBall
             block.SetFloat(MixAmountId, stateMachine.MixProgress);
             block.SetVector(DentDirId, dentDirection);
             block.SetFloat(DentAmountId, dentAmount);
+            block.SetFloat(CrackBranchesId, local ? Tuning.crackBranches : 0f);
+            block.SetFloat(CrackBranchLengthId, Tuning.crackBranchLength);
             block.SetVector(Crack1AId, a1);
             block.SetVector(Crack1BId, crack1B);
             block.SetVector(Crack2AId, a2);
             block.SetVector(Crack2BId, crack2B);
             rend.SetPropertyBlock(block);
+        }
+
+        /// <summary>찌그러짐의 기준 크기(공 지름)를 바꾼다. Awake 뒤에 지름을 정할 때 쓴다(Awake가 그때의 localScale을 기준으로 잡기 때문).</summary>
+        public void SetBaseScale(Vector3 scale)
+        {
+            baseScale = scale;
+            transform.localScale = scale;
         }
 
         private void UpdateSquash()

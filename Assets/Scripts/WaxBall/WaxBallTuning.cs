@@ -9,6 +9,13 @@ namespace WaxBall
         Right
     }
 
+    /// <summary>장갑 모드에서 공 위치의 기준. Hand = Quest 손 추적의 손목, Controller = 팔에 묶은 컨트롤러.</summary>
+    public enum GloveAnchorMode
+    {
+        Hand,
+        Controller
+    }
+
     /// <summary>
     /// 왁뿌볼 튜닝 값(상태 임계값, 파손 범위·속도, 섞임, 쪼개짐, Crunch 기준, 깨지는 시간 등)을 한 파일로 모은 설정.
     /// Assets/Settings/WaxBallTuning.asset 하나를 모든 씬(dev, Quest)의 컴포넌트가 참조한다.
@@ -250,5 +257,82 @@ namespace WaxBall
 
         [Tooltip("의심 값이 이 프레임 수 넘게 계속되면 진짜 움직임으로 인정하고 새 위치에서 다시 시작한다(필터가 고착되지 않게).")]
         [Range(1, 30)] public int fingertipRejectFrames = 6;
+
+        [Tooltip("Broken 이후 퍼짐(mixSpreadPerKnead)과 섞임(판별 주무른 양)이 쌓이는 속도 배율. 1이면 예전 속도, 0.33이면 1/3.")]
+        [Range(0.05f, 1f)] public float kneadSpeedScale = 0.33f;
+
+        [Header("균열 갈래")]
+        [Tooltip("Cracked에서 첫 번째 균열(가장 센 손가락 자리) 주변으로 퍼지는 곁가지 수(0~2). 시작점에서 서로 다른 방향으로 가는 금이 늘어 2~3갈래로 보인다. 0이면 줄 하나.")]
+        [Range(0, 2)] public int crackBranches = 2;
+
+        [Tooltip("곁가지 길이: 본 균열 길이에 대한 비율.")]
+        [Range(0.2f, 1f)] public float crackBranchLength = 0.6f;
+
+        [Header("섞일수록 전체로 퍼짐")]
+        [Tooltip("Broken 이후 주무를 때 세기 변화량 1당 \"공 전체로 퍼진 정도\"(0~1)가 늘어나는 양. 퍼진 정도가 올라가면 손가락에서 먼 판(윗면, 앞면 포함)도 문턱이 낮은 것부터 깨진다. 0이면 꺼진다(손가락 주변만 깨짐).")]
+        [Range(0f, 0.3f)] public float mixSpreadPerKnead = 0.06f;
+
+        [Tooltip("깨진 판이 손가락에서 멀어도 주무르는 만큼 섞이는 비율(가장 많이 움직인 손가락의 변화량 × 이 값). 0이면 손가락 근처 판만 섞인다. 공 전체가 점토와 섞인 모습이 되려면 0보다 커야 한다.")]
+        [Range(0f, 1f)] public float mixSpreadKneadShare = 0.7f;
+
+        [Header("장갑 모드: 공 위치 기준")]
+        [Tooltip("Hand: Quest 손 추적의 손목(신뢰도 Low여도 사용, 끊기면 마지막 위치 유지). 쥐는 자세는 왼손 손바닥 위, 공은 손바닥 위, 엄지는 공 앞(사용자 쪽), 검지·중지는 공 뒤. Controller: 팔에 묶은 컨트롤러.")]
+        public GloveAnchorMode gloveAnchorMode = GloveAnchorMode.Hand;
+
+        [Tooltip("Hand 방식에서 손목 떨림을 줄이는 필터 차단 주파수(Hz). 낮을수록 부드럽지만 공이 늦게 따라온다.")]
+        [Range(1f, 30f)] public float gloveHandSmoothingHz = 8f;
+
+        [Tooltip("Hand 방식에서 트리거를 누르면 공이 붙는 자리: 손목에서 손바닥 중앙(가운뎃손가락 밑마디) 쪽으로 이만큼(m). 손바닥 위 자세 기준이다.")]
+        [Range(0f, 0.12f)] public float gloveHandPalmForward = 0.10f;
+
+        [Tooltip("Hand 방식에서 공이 붙는 자리의 높이: 손바닥 위(월드 위쪽)로 공 반지름에 더하는 값(m). 0이면 공 아랫면이 손바닥 높이에 닿는다. 음수면 손바닥에 파묻힌다.")]
+        [Range(-0.03f, 0.05f)] public float gloveHandPalmLift = 0f;
+
+        [Header("장갑 모드: 가상 공")]
+        [Tooltip("화면에 그리는 가상 공 지름(m)의 기본값. 진짜 공(ballDiameter)보다 크게 해서 진짜 공이 가상 공 밖으로 비치지 않게 한다(기본 7.5cm).")]
+        [Range(0.03f, 0.15f)] public float virtualBallDiameter = 0.075f;
+
+        [Tooltip("Quest에서 오른손 옆 그립 + 스틱 좌우로 지름을 바꿀 때 한 번에 바꾸는 크기(m). 정한 값은 PlayerPrefs에 저장되어 Virtual Ball Diameter보다 우선한다.")]
+        [Range(0.001f, 0.01f)] public float gloveDiameterStep = 0.005f;
+
+        [Tooltip("Depth API 가림 여유(m): 가상 공 표면보다 이만큼 이상 앞에 있는 실제 물체만 공을 가린다. 진짜 공 표면이 가상 공을 흐리게 가리는 것을 막는다.")]
+        [Range(0f, 0.1f)] public float depthOcclusionMargin = 0.03f;
+
+        [Tooltip("오른쪽 스틱으로 공 위치를 미세 조정하는 속도(m/s). 스틱을 끝까지 밀었을 때 값이다(0.015 = 초당 15mm).")]
+        [Range(0.002f, 0.05f)] public float gloveNudgeSpeed = 0.015f;
+
+        [Header("장갑 모드: 접촉 자리와 세기")]
+        [Tooltip("엄지가 닿는 자리(공 로컬 방향). 공은 위치 맞추기 순간의 머리 방향(-z = 사용자 쪽)을 기준으로 손목(또는 컨트롤러)과 같이 돈다. 엄지는 공 앞쪽 위(사용자 눈에 보이는 윗면 쪽). y가 클수록 윗면에 가깝다(손바닥 위 자세에서 위에서 내려다본다).")]
+        public Vector3 gloveThumbDirection = new Vector3(0f, 0.8f, -0.6f);
+
+        [Tooltip("검지가 닿는 자리(공 로컬 방향). 검지와 중지는 공 뒤쪽 위(윗면 쪽).")]
+        public Vector3 gloveIndexDirection = new Vector3(0.35f, 0.8f, 0.5f);
+
+        [Tooltip("중지가 닿는 자리(공 로컬 방향).")]
+        public Vector3 gloveMiddleDirection = new Vector3(-0.35f, 0.8f, 0.5f);
+
+        [Tooltip("장갑 모드: 리셋한 뒤 이 시간(초) 동안만 입력을 무시하고 그 뒤에는 바로 진행한다. 공을 계속 쥐고 있어서 손을 풀 때까지 기다리면 영원히 안 깨진다.")]
+        [Range(0.2f, 5f)] public float gloveResetIgnoreSeconds = 1.5f;
+
+        [Tooltip("허공 주먹 기준: 장갑 세기 캘리브레이션의 \"꽉 쥐기\" Closure보다 이만큼 이상 클 때만 공 없는 주먹으로 보고 그 손가락의 세기를 0으로 한다. 캘리브레이션 전에는 허공 주먹 판정을 하지 않는다.")]
+        [Range(0.02f, 0.5f)] public float gloveAirFistMargin = 0.1f;
+
+        [Tooltip("장갑 굽힘 캘리브레이션을 안 했을 때 쓰는 값: 가볍게 쥘 때의 Closure. 세기 0.3에 해당한다.")]
+        [Range(0.05f, 0.95f)] public float gloveDefaultLight = 0.35f;
+
+        [Tooltip("장갑 굽힘 캘리브레이션을 안 했을 때 쓰는 값: 꽉 쥘 때의 Closure. 세기 1에 해당한다.")]
+        [Range(0.05f, 0.95f)] public float gloveDefaultFirm = 0.65f;
+
+        [Tooltip("장갑 굽힘 캘리브레이션에서 가볍게 쥐는 시간과 꽉 쥐는 시간(초).")]
+        [Min(1f)] public float gloveCalibrationSeconds = 3f;
+
+        [Tooltip("Closure 값을 부드럽게 하는 시간(초, 지수 필터의 시간 상수). 이 값으로 부드럽게 한 Closure를 세기와 주무르기 계산에 쓴다.")]
+        [Range(0.02f, 0.6f)] public float gloveSmoothSeconds = 0.2f;
+
+        [Tooltip("떨림 무시 구간: 부드럽게 한 Closure가 마지막으로 인정한 값에서 이 값 미만으로 움직이면 변화로 세지 않는다(손가락별). 넘으면 넘은 만큼만 따라간다. 주무르기(섞임)와 Crunch 모두 이 값을 거친 세기로 계산한다.")]
+        [Range(0f, 0.2f)] public float gloveJitterDeadZone = 0.05f;
+
+        [Tooltip("트리거로 공을 붙인 직후(ALIGN → FOLLOW) 이 시간(초) 동안은 장갑 입력을 무시한다.")]
+        [Range(0f, 5f)] public float gloveAttachIgnoreSeconds = 1.5f;
     }
 }

@@ -73,7 +73,23 @@ namespace WaxBall
         /// 리셋한 뒤 입력 grip이 pressThreshold 아래로 한 번 내려가기 전까지 true. 공을 쥔 채로 리셋하면 다음 프레임에 바로 다시 깨지므로,
         /// 이 동안은 들어오는 grip을 0으로 보고(상태는 Idle에 머문다) 접촉점 쪽(WaxBallContacts)도 접촉이 없는 것으로 돌려준다.
         /// </summary>
-        public bool AwaitingRelease { get; private set; }
+        public bool AwaitingRelease => timedRelease ? Time.unscaledTime < releaseUntil : awaitingFlag;
+
+        private bool awaitingFlag;
+        private bool timedRelease;
+        private float releaseUntil;
+
+        /// <summary>
+        /// 리셋 뒤 입력을 무시하는 방식. seconds > 0이면 손을 풀었는지와 상관없이 리셋 후 그 시간(초)만 무시하고 바로 진행한다(장갑 모드:
+        /// 공을 계속 쥐고 있어서 grip이 임계값 아래로 안 내려가기 때문). 0 이하면 기본 방식(손을 풀 때까지 대기).
+        /// </summary>
+        public void SetResetIgnoreSeconds(float seconds)
+        {
+            timedRelease = seconds > 0f;
+            resetIgnoreSeconds = seconds;
+        }
+
+        private float resetIgnoreSeconds;
 
         // 리셋 판단용: 마지막으로 들어온 입력 그대로의 grip(0~1)
         private float lastInputGrip;
@@ -114,8 +130,8 @@ namespace WaxBall
             lastInputGrip = grip;
             if (AwaitingRelease)
             {
-                if (grip < pressThreshold) AwaitingRelease = false;
-                else grip = 0f;
+                if (!timedRelease && grip < pressThreshold) awaitingFlag = false;
+                if (AwaitingRelease) grip = 0f;
             }
 
             // Broken 이후에는 grip 변화량을 누적해 섞임 진행도를 만든다.
@@ -183,7 +199,8 @@ namespace WaxBall
         public void ResetBall()
         {
             // 쥔 채로 리셋하면 손을 풀 때까지(grip이 pressThreshold 아래로 내려갈 때까지) 다시 진행하지 않는다.
-            AwaitingRelease = lastInputGrip >= pressThreshold;
+            awaitingFlag = lastInputGrip >= pressThreshold;
+            if (timedRelease) releaseUntil = Time.unscaledTime + resetIgnoreSeconds;
             Grip = 0f;
             KneadAccumulated = 0f;
             DamagedRatio = 0f;

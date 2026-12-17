@@ -85,7 +85,8 @@ namespace WaxHaptics
 
         private void Update()
         {
-            if (OVRInput.GetDown(calibrateButton, OVRInput.Controller.RTouch)) StartCalibration();
+            // 옆 그립을 누른 채 스틱을 누르면 장갑 세기 캘리브레이션(GloveGrip)이라서 WEART 캘리브레이션은 시작하지 않는다.
+            if (OVRInput.GetDown(calibrateButton, OVRInput.Controller.RTouch) && !OVRInput.Get(OVRInput.Button.PrimaryHandTrigger, OVRInput.Controller.RTouch)) StartCalibration();
             if (calibrationStartTime >= 0f && WeArtController.Instance != null && WeArtController.Instance.IsCalibrated) calibrationStartTime = -1f;
 
             if (Time.unscaledTime < nextCheck) return;

@@ -12,6 +12,19 @@ namespace WaxHaptics
         [SerializeField] private bool mixFeel = false;
 
         private WaxHapticsPlayer _player;
+        private bool _hapticsOn = true;
+
+        /// <summary>진동 출력 켜기/끄기(시연 때 진동 있을 때와 없을 때를 비교하려고). 끄는 순간 진행 중인 진동도 멈춘다.</summary>
+        public bool HapticsOn
+        {
+            get => _hapticsOn;
+            set
+            {
+                if (_hapticsOn == value) return;
+                _hapticsOn = value;
+                if (!value && _player != null) _player.StopAll();
+            }
+        }
 
         private void Awake() => _player = GetComponent<WaxHapticsPlayer>();
 
@@ -29,6 +42,7 @@ namespace WaxHaptics
 
         private void OnStateChanged(WaxBallState prev, WaxBallState next)
         {
+            if (!_hapticsOn) return;
             switch (next)
             {
                 case WaxBallState.Broken:
@@ -45,11 +59,13 @@ namespace WaxHaptics
 
         private void OnCrunched(WaxFinger finger, float strength)
         {
+            if (!_hapticsOn) return;
             _player.PlayCrunch(ToHaptic(finger), strength);
         }
 
         private void Update()
         {
+            if (!_hapticsOn) return;
             // 1~3) 깨지기 전(Idle/Pressed/Cracked): 쥐면 바로 딱딱한 껍질 저항, Broken 기준에서 파삭(StateChanged)
             if (stateMachine.State <= WaxBallState.Cracked)
                 _player.SetPressByGrip(stateMachine.Grip);

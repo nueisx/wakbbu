@@ -19,19 +19,25 @@ namespace Interaction
         [SerializeField] private bool waitForReleaseAfterReset = true;
         [SerializeField, Range(0f, 0.5f)] private float releaseThreshold = 0.05f;
 
+        [Tooltip("끄면 트리거를 grip으로 쓰지 않는다(장갑 모드: 트리거는 공 위치 맞추기 버튼이다). 리셋(A)은 그대로 동작한다.")]
+        [SerializeField] private bool triggerDrivesGrip = true;
+
         private bool waitingForRelease;
 
         private void Update()
         {
             float trigger = OVRInput.Get(OVRInput.Axis1D.PrimaryIndexTrigger, controller);
 
-            if (OVRInput.GetDown(resetButton, controller))
+            // 옆 그립을 누른 채 A는 소리 켜기/끄기라서 리셋하지 않는다.
+            if (OVRInput.GetDown(resetButton, controller) && !OVRInput.Get(OVRInput.Button.PrimaryHandTrigger, controller))
             {
                 stateMachine.ResetBall();
                 waitingForRelease = waitForReleaseAfterReset;
             }
 
             if (waitingForRelease && trigger <= releaseThreshold) waitingForRelease = false;
+
+            if (!triggerDrivesGrip) return;
 
             bool handDrivesGrip = contacts != null && contacts.DriveGrip && contacts.ActiveCount > 0;
             if (!handDrivesGrip) stateMachine.SetGrip(waitingForRelease ? 0f : trigger);
