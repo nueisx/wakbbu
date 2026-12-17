@@ -321,6 +321,7 @@ Mixed 구현: 작은 판(Voronoi 셀)마다 무작위 값을 둔다. 셀의 `Pie
 - **손 가림** (`WaxBallDepthOcclusion`): Meta Depth API. `WaxShell`이 가림을 지원한다. 손 제거는 끈다. 오브젝트 `DepthOcclusion`의 Occlusion On으로 켜고 끈다.
 - **진동 켜기/끄기** (`HapticsToggle`, Haptics 폴더).
 - **소리** (`WaxAudio.WaxBallAudio`, `Assets/Scripts/Audio/`): 상태·Crunched 이벤트를 구독해 공 위치에서 3D로 재생한다. wav는 `Assets/Audio/WakbbuAudio/`. 씬에는 `WaxBall/Add Sound To Scene`으로 붙인다.
+- **WEART 화면 정리** (`WeArtUiPlacer`): WEART 가상 손(`WEARTLeftHand`/`WEARTRightHand`)은 렌더러만 끈다. 장갑 연결 화면(`BleConnectionPanel`)은 시작 1.5초 뒤 눈앞 1m(머리 좌우 방향, 똑바로)에 놓고, 장갑이 연결되면 Canvas만 꺼서 숨긴다(끊기면 다시 보임).
 - 끄는 것: `BallCenterEstimator`, `HandContactAdapter`, `HandPinchGesture`(컴포넌트만 꺼 둔다). 트리거는 grip으로 쓰지 않는다.
 
 ### 오른손 컨트롤러 버튼 (Ball Hand = Left일 때)
@@ -330,6 +331,7 @@ Mixed 구현: 작은 판(Voronoi 셀)마다 무작위 값을 둔다. 셀의 `Pie
 | 옆 그립 누른 채 A | 소리 켜기/끄기 (에디터: M 키) |
 | B | 진동 켜기/끄기 |
 | 트리거 | 위치 맞추기 (ALIGN ↔ FOLLOW 저장) |
+| 옆 그립 누른 채 트리거 | 디버그 글자 켜기/끄기 (기본 꺼짐, 꺼져 있으면 왼쪽 아래에 State/Haptics/Sound/Glove 한 줄. 에디터: D 키) |
 | 스틱 | 공 위치 미세 조정: 좌우·앞뒤 (머리 방향 기준) |
 | 옆 그립 누른 채 스틱 위아래 | 공 위치 위아래 |
 | 스틱 누르기 | WEART 캘리브레이션 시작 |
