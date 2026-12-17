@@ -51,6 +51,7 @@ namespace Interaction
         private HandTrackState handState = HandTrackState.Lost;
         private bool smoothValid;
         private float diameter;
+        private float followStartTime = -999f;
         private float triggerHeldSince = -1f;
         private bool triggerNeedsRelease;
         private bool diameterStickArmed = true;
@@ -65,6 +66,9 @@ namespace Interaction
 
         /// <summary>FOLLOW 상태이고 기준(손목/컨트롤러)이 잡혀 있을 때만 true. ALIGN에서는 접촉을 받지 않아 공이 깨지지 않는다.</summary>
         public bool Aligned => following;
+
+        /// <summary>트리거로 공을 붙인(FOLLOW가 된) 뒤 지난 시간(초). ALIGN이면 0.</summary>
+        public float SecondsSinceFollow => following ? Time.unscaledTime - followStartTime : 0f;
 
         private bool UseHand => Tuning.gloveAnchorMode == GloveAnchorMode.Hand;
         private string PrefsKey => UseHand ? HandPrefsKey : ControllerPrefsKey;
@@ -228,6 +232,7 @@ namespace Interaction
             localPosition = Quaternion.Inverse(anchorRotation) * (ball.position - anchorPosition);
             localRotation = Quaternion.Inverse(anchorRotation) * facing;
             following = true;
+            followStartTime = Time.unscaledTime;
             smoothValid = true;
             Save();
         }

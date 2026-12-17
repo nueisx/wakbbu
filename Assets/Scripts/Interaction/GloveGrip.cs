@@ -31,6 +31,7 @@ namespace Interaction
         private WaxBallTuning Tuning => tuning != null ? tuning : WaxBallTuning.Default;
         private IFingerCurlSource source;
         private readonly float[] smoothed = new float[WaxBallStateMachine.FingerCount];
+        private readonly float[] held = new float[WaxBallStateMachine.FingerCount]; // 떨림 무시 구간을 거친 값
         private readonly bool[] hasValue = new bool[WaxBallStateMachine.FingerCount];
         private readonly float[] closure = new float[WaxBallStateMachine.FingerCount];
         private readonly float[] pressure = new float[WaxBallStateMachine.FingerCount];
@@ -91,12 +92,13 @@ namespace Interaction
 
             if (source == null || contacts == null) return;
 
-            // 위치 맞추기(ALIGN) 전에는 공이 손에 없으므로 접촉을 넣지 않는다(맞추기 전에 깨지지 않게). 굽힘 값 읽기와 캘리브레이션은 계속한다.
-            bool blocked = anchor != null && !anchor.Aligned;
+            var t0 = Tuning;
+            // 위치 맞추기(ALIGN) 전, 그리고 붙인 직후 gloveAttachIgnoreSeconds 동안은 공이 손에 없으므로 접촉을 넣지 않는다(맞추기 전에 깨지지 않게). 굽힘 값 읽기와 캘리브레이션은 계속한다.
+            bool blocked = anchor != null && (!anchor.Aligned || anchor.SecondsSinceFollow < t0.gloveAttachIgnoreSeconds);
             if (blocked) contacts.ClearAllContacts();
 
             var t = Tuning;
-            float alpha = 1f - Mathf.Exp(-2f * Mathf.PI * t.gloveSmoothingHz * Time.unscaledDeltaTime);
+            float alpha = 1f - Mathf.Exp(-Time.unscaledDeltaTime / Mathf.Max(t.gloveSmoothSeconds, 0.001f));
 
             for (int i = 0; i < WaxBallStateMachine.FingerCount; i++)
             {
@@ -112,8 +114,14 @@ namespace Interaction
 
                 // 처음 값은 그대로 받고 그다음부터 부드럽게 따라간다(다시 값이 들어올 때 옛 값에서 끌려오지 않게).
                 smoothed[i] = hasValue[i] ? Mathf.Lerp(smoothed[i], curl, alpha) : curl;
+                // 떨림 무시 구간: 부드럽게 한 값이 마지막 인정 값에서 dz 미만으로 움직이면 변화로 세지 않는다. 넘으면 넘은 만큼만 따라간다.
+                // 세기, 주무르기(섞임), Crunch가 모두 이 값에서 나온다.
+                float dz = t.gloveJitterDeadZone;
+                if (!hasValue[i]) held[i] = smoothed[i];
+                else if (smoothed[i] - held[i] > dz) held[i] = smoothed[i] - dz;
+                else if (held[i] - smoothed[i] > dz) held[i] = smoothed[i] + dz;
                 hasValue[i] = true;
-                closure[i] = smoothed[i];
+                closure[i] = held[i];
 
                 // 캘리브레이션 전에는 허공 주먹 판정을 끈다. 한 뒤에는 꽉 쥐기 값보다 margin 이상 클 때만 AIR.
                 airFist[i] = calibrated && closure[i] >= firm[i] + t.gloveAirFistMargin;
@@ -182,7 +190,7 @@ namespace Interaction
                 for (int i = 0; i < sum.Length; i++)
                 {
                     if (!hasValue[i]) continue;
-                    sum[i] += closure[i];
+                    sum[i] += smoothed[i]; // 캘리브레이션은 평균이라 떨림 무시 구간 이전의 부드러운 값을 쓴다
                     samples[i]++;
                 }
             }
@@ -198,6 +206,7 @@ namespace Interaction
 
             // Firm 끝: 손가락마다 Firm이 Light보다 MinRange 이상 커야 인정한다. 못 미치는 손가락은 이전 값을 유지한다.
             int accepted = 0;
+            bool hadCalibration = calibrated;
             for (int i = 0; i < sum.Length; i++)
             {
                 float firmMeasured = samples[i] > 0 ? sum[i] / samples[i] : -1f;
@@ -213,9 +222,9 @@ namespace Interaction
             {
                 calibrated = true;
                 SaveCalibration();
-                Message($"Glove cal: done ({accepted}/3 fingers)");
+                Message(accepted == sum.Length ? $"Glove cal: done ({accepted}/3 fingers)" : $"Glove cal: done ({accepted}/3 fingers), others kept previous values");
             }
-            else Message("Glove cal: failed (squeeze harder than the light grip)");
+            else Message("Glove cal: FAILED - previous values kept" + (hadCalibration ? "" : " (defaults)") + ", squeeze harder than the light grip");
         }
 
         private void Message(string text)

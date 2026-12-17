@@ -258,6 +258,9 @@ namespace WaxBall
         [Tooltip("의심 값이 이 프레임 수 넘게 계속되면 진짜 움직임으로 인정하고 새 위치에서 다시 시작한다(필터가 고착되지 않게).")]
         [Range(1, 30)] public int fingertipRejectFrames = 6;
 
+        [Tooltip("Broken 이후 퍼짐(mixSpreadPerKnead)과 섞임(판별 주무른 양)이 쌓이는 속도 배율. 1이면 예전 속도, 0.33이면 1/3.")]
+        [Range(0.05f, 1f)] public float kneadSpeedScale = 0.33f;
+
         [Header("균열 갈래")]
         [Tooltip("Cracked에서 첫 번째 균열(가장 센 손가락 자리) 주변으로 퍼지는 곁가지 수(0~2). 시작점에서 서로 다른 방향으로 가는 금이 늘어 2~3갈래로 보인다. 0이면 줄 하나.")]
         [Range(0, 2)] public int crackBranches = 2;
@@ -323,7 +326,13 @@ namespace WaxBall
         [Tooltip("장갑 굽힘 캘리브레이션에서 가볍게 쥐는 시간과 꽉 쥐는 시간(초).")]
         [Min(1f)] public float gloveCalibrationSeconds = 3f;
 
-        [Tooltip("Closure 값의 떨림을 줄이는 필터 차단 주파수(Hz). 낮을수록 부드럽지만 늦다.")]
-        [Range(2f, 30f)] public float gloveSmoothingHz = 12f;
+        [Tooltip("Closure 값을 부드럽게 하는 시간(초, 지수 필터의 시간 상수). 이 값으로 부드럽게 한 Closure를 세기와 주무르기 계산에 쓴다.")]
+        [Range(0.02f, 0.6f)] public float gloveSmoothSeconds = 0.2f;
+
+        [Tooltip("떨림 무시 구간: 부드럽게 한 Closure가 마지막으로 인정한 값에서 이 값 미만으로 움직이면 변화로 세지 않는다(손가락별). 넘으면 넘은 만큼만 따라간다. 주무르기(섞임)와 Crunch 모두 이 값을 거친 세기로 계산한다.")]
+        [Range(0f, 0.2f)] public float gloveJitterDeadZone = 0.05f;
+
+        [Tooltip("트리거로 공을 붙인 직후(ALIGN → FOLLOW) 이 시간(초) 동안은 장갑 입력을 무시한다.")]
+        [Range(0f, 5f)] public float gloveAttachIgnoreSeconds = 1.5f;
     }
 }

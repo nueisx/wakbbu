@@ -172,7 +172,7 @@ namespace WaxBall
             {
                 maxKneadStep = 0f;
                 for (int i = 0; i < fingerKneadStep.Length; i++) maxKneadStep = Mathf.Max(maxKneadStep, fingerKneadStep[i]);
-                spreadFill = Mathf.Min(1f, spreadFill + maxKneadStep * Tuning.mixSpreadPerKnead);
+                spreadFill = Mathf.Min(1f, spreadFill + maxKneadStep * Tuning.mixSpreadPerKnead * Tuning.kneadSpeedScale);
                 brokenRamp = Mathf.MoveTowards(brokenRamp, 1f, dt / brokenRampDuration);
                 UpdateCells();
             }
@@ -252,7 +252,7 @@ namespace WaxBall
                         if (Influence(s, direction) >= 0.5f) step = fingerKneadStep[f];
                     }
                     // 손가락에서 멀어도 주무르는 만큼 조금 섞인다(공 전체가 점토와 섞인 모습이 되도록).
-                    cellKnead[c] += Mathf.Max(step, maxKneadStep * Tuning.mixSpreadKneadShare);
+                    cellKnead[c] += Mathf.Max(step, maxKneadStep * Tuning.mixSpreadKneadShare) * Tuning.kneadSpeedScale;
                 }
 
                 changed |= cellMap.SetState(c, cellBroken[c], CellMix(c));
