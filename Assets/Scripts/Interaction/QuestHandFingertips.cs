@@ -40,6 +40,7 @@ namespace Interaction
 
         private readonly Transform[] tips = new Transform[WaxBallStateMachine.FingerCount];
         private Transform wrist;
+        private Transform middleBase;
         private Renderer[] markerRenderers;
         private MaterialPropertyBlock block;
         private int cachedBoneCount = -1;
@@ -101,6 +102,16 @@ namespace Interaction
             return hand.HandConfidence == OVRHand.TrackingConfidence.High ? HandTrackState.Tracked : HandTrackState.Low;
         }
 
+        /// <summary>가운뎃손가락 밑마디(손바닥 중앙 방향의 기준점) 위치. 손목에서 이쪽으로 가면 손바닥 중앙 쪽이다.</summary>
+        public bool TryGetMiddleBase(out Vector3 position)
+        {
+            position = default;
+            if (hand == null || skeleton == null || middleBase == null) return false;
+            if (!hand.IsTracked || !skeleton.IsInitialized || !skeleton.IsDataValid) return false;
+            position = middleBase.position;
+            return true;
+        }
+
         public bool TryGetHandPose(out Vector3 position, out Quaternion rotation)
         {
             position = default;
@@ -131,6 +142,7 @@ namespace Interaction
                 cachedBoneCount = -1;
                 System.Array.Clear(tips, 0, tips.Length);
                 wrist = null;
+                middleBase = null;
                 return;
             }
 
@@ -145,10 +157,13 @@ namespace Interaction
                 : new[] { OVRSkeleton.BoneId.Hand_ThumbTip, OVRSkeleton.BoneId.Hand_IndexTip, OVRSkeleton.BoneId.Hand_MiddleTip };
 
             var wristId = openXr ? OVRSkeleton.BoneId.XRHand_Wrist : OVRSkeleton.BoneId.Hand_WristRoot;
+            var middleBaseId = openXr ? OVRSkeleton.BoneId.XRHand_MiddleProximal : OVRSkeleton.BoneId.Hand_Middle1;
             wrist = null;
+            middleBase = null;
             foreach (var bone in skeleton.Bones)
             {
-                if (bone.Id == wristId) { wrist = bone.Transform; break; }
+                if (bone.Id == wristId) wrist = bone.Transform;
+                else if (bone.Id == middleBaseId) middleBase = bone.Transform;
             }
 
             for (int f = 0; f < tips.Length; f++)

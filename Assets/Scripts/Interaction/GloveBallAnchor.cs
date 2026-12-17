@@ -10,7 +10,8 @@ namespace Interaction
     /// - Controller: 공을 쥐는 손의 컨트롤러(손목이나 팔뚝에 묶어 둔다). 아래 설명은 이 방식에 해당한다.
     /// 컨트롤러는 손에 쥐지 않아도 추적이 유지되어야 하므로 시작할 때 "손과 컨트롤러 동시 사용"을 켠다(OVRManager의 Launch Simultaneous Hands Controllers도 씬 빌더가 켠다).
     ///
-    /// 위치 맞추기: 정렬 상태(ALIGN)에서는 가상 공이 공중에 고정되어 있다. 진짜 공을 쥐고 가상 공과 겹친 뒤 반대 손 컨트롤러의 트리거를 누르면
+    /// 위치 맞추기(Hand 방식): 트리거를 누르면 공이 손바닥 위(손목에서 손바닥 중앙 쪽 gloveHandPalmForward, 위로 공 반지름)에 바로 붙고 FOLLOW가 된다.
+    /// 위치 맞추기(Controller 방식): 정렬 상태(ALIGN)에서는 가상 공이 공중에 고정되어 있다. 진짜 공을 쥐고 가상 공과 겹친 뒤 반대 손 컨트롤러의 트리거를 누르면
     /// 그 순간의 공 위치와 방향을 컨트롤러 기준으로 저장하고(FOLLOW) 그다음부터 컨트롤러를 따라온다. FOLLOW에서 트리거를 다시 누르면 ALIGN으로 돌아간다(그 자리에 고정).
     /// 미세 조정: 반대 손 스틱. 좌우와 앞뒤는 스틱, 위아래는 옆 그립 버튼을 누른 채 스틱 위아래. 방향은 머리 방향 기준이다.
     /// 저장한 위치는 PlayerPrefs에 남아서 다음 실행 때 바로 FOLLOW로 시작한다.
@@ -54,6 +55,9 @@ namespace Interaction
         public bool ControllerTracked => controllerTracked;
 
         public bool ShowAtTop => true;
+
+        /// <summary>FOLLOW 상태이고 기준(손목/컨트롤러)이 잡혀 있을 때만 true. ALIGN에서는 접촉을 받지 않아 공이 깨지지 않는다.</summary>
+        public bool Aligned => following;
 
         private bool UseHand => Tuning.gloveAnchorMode == GloveAnchorMode.Hand;
         private string PrefsKey => UseHand ? HandPrefsKey : ControllerPrefsKey;
@@ -179,6 +183,15 @@ namespace Interaction
 
             Quaternion facing = HeadYawRotation(); // 이 순간의 머리 방향이 공의 앞(-z = 사용자 쪽)이 된다
             ball.rotation = facing;
+            if (UseHand)
+            {
+                // 손바닥 위 자세 기준: 공을 지금 손바닥 위에 바로 붙인다(겹쳐 맞추지 않는다). 이후 스틱으로 미세 조정.
+                if (handSource == null || !handSource.TryGetMiddleBase(out Vector3 middleBase)) return;
+                Vector3 toPalm = middleBase - anchorPosition;
+                if (toPalm.sqrMagnitude < 1e-6f) return;
+                var t = Tuning;
+                ball.position = anchorPosition + toPalm.normalized * t.gloveHandPalmForward + Vector3.up * (t.virtualBallDiameter * 0.5f + t.gloveHandPalmLift);
+            }
             localPosition = Quaternion.Inverse(anchorRotation) * (ball.position - anchorPosition);
             localRotation = Quaternion.Inverse(anchorRotation) * facing;
             following = true;
@@ -276,7 +289,7 @@ namespace Interaction
                     : controllerTracked ? "tracked" : "lost";
                 string sim = simultaneousRequested && !simultaneousOk ? " (simul. hands+ctrl FAILED)" : "";
                 string where = $"{mode} {hand} | {track}";
-                if (!following) return $"Ball: ALIGN {where} - overlap real ball, press {(Tuning.ballHand == BallHand.Left ? "R" : "L")}-Trigger{sim}";
+                if (!following) return $"Ball: ALIGN {where} - {(UseHand ? "hold ball palm-up, press" : "overlap real ball, press")} {(Tuning.ballHand == BallHand.Left ? "R" : "L")}-Trigger{sim}";
                 return $"Ball: FOLLOW {where} | off {localPosition.x * 1000f:0} {localPosition.y * 1000f:0} {localPosition.z * 1000f:0} mm{sim}";
             }
         }

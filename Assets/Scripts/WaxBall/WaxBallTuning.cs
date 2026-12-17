@@ -265,6 +265,12 @@ namespace WaxBall
         [Tooltip("Hand 방식에서 손목 떨림을 줄이는 필터 차단 주파수(Hz). 낮을수록 부드럽지만 공이 늦게 따라온다.")]
         [Range(1f, 30f)] public float gloveHandSmoothingHz = 8f;
 
+        [Tooltip("Hand 방식에서 트리거를 누르면 공이 붙는 자리: 손목에서 손바닥 중앙(가운뎃손가락 밑마디) 쪽으로 이만큼(m). 손바닥 위 자세 기준이다.")]
+        [Range(0f, 0.12f)] public float gloveHandPalmForward = 0.06f;
+
+        [Tooltip("Hand 방식에서 공이 붙는 자리의 높이: 손바닥 위(월드 위쪽)로 공 반지름에 더하는 값(m). 0이면 공 아랫면이 손바닥 높이에 닿는다. 음수면 손바닥에 파묻힌다.")]
+        [Range(-0.03f, 0.05f)] public float gloveHandPalmLift = 0f;
+
         [Header("장갑 모드: 가상 공")]
         [Tooltip("화면에 그리는 가상 공 지름(m). 진짜 공(ballDiameter)보다 조금 크게 해서 진짜 공이 가상 공 밖으로 비치지 않게 한다.")]
         [Range(0.03f, 0.15f)] public float virtualBallDiameter = 0.065f;
