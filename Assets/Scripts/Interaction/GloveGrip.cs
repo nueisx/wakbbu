@@ -57,6 +57,13 @@ namespace Interaction
             if (source == null) Debug.LogError("GloveGrip: curlSource가 IFingerCurlSource가 아니다.", this);
             if (contacts == null) contacts = FindObjectOfType<WaxBallContacts>();
             anchor = FindObjectOfType<GloveBallAnchor>();
+            if (contacts != null)
+            {
+                // 골무가 헐거워 한 손가락만 반응해도 깨지도록 공 전체 grip은 손가락별 세기의 최댓값으로 한다(평균 아님).
+                contacts.Aggregation = GripAggregation.Max;
+                // 공을 계속 쥐고 있으므로 리셋 뒤에는 손을 풀 때까지가 아니라 짧은 시간만 무시한다.
+                if (contacts.StateMachine != null) contacts.StateMachine.SetResetIgnoreSeconds(Tuning.gloveResetIgnoreSeconds);
+            }
             ResetToDefaults();
             LoadCalibration();
         }

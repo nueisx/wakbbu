@@ -294,6 +294,9 @@ namespace WaxBall
         [Tooltip("중지가 닿는 자리(공 로컬 방향).")]
         public Vector3 gloveMiddleDirection = new Vector3(-0.35f, 0.25f, 0.9f);
 
+        [Tooltip("장갑 모드: 리셋한 뒤 이 시간(초) 동안만 입력을 무시하고 그 뒤에는 바로 진행한다. 공을 계속 쥐고 있어서 손을 풀 때까지 기다리면 영원히 안 깨진다.")]
+        [Range(0.2f, 5f)] public float gloveResetIgnoreSeconds = 1.5f;
+
         [Tooltip("허공 주먹 기준: 장갑 세기 캘리브레이션의 \"꽉 쥐기\" Closure보다 이만큼 이상 클 때만 공 없는 주먹으로 보고 그 손가락의 세기를 0으로 한다. 캘리브레이션 전에는 허공 주먹 판정을 하지 않는다.")]
         [Range(0.02f, 0.5f)] public float gloveAirFistMargin = 0.1f;
 
