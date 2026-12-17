@@ -91,6 +91,9 @@ public static class WaxBallGloveSceneBuilder
         WaxBallDevSceneBuilder.SetRef(overlay, "tuning", tuning);
         WaxBallDevSceneBuilder.SetRef(overlay, "stateMachine", machine);
 
+        // WEART 캘리브레이션 다시 하기(이미 calibrated여도 처음부터)
+        root.AddComponent<WeArtRecalibrate>();
+
         // 3. 진동 켜기/끄기(오른손 B). 기록은 옆 그립 + B로 옮긴다.
         var toggle = root.AddComponent<WaxHaptics.HapticsToggle>();
         WaxBallDevSceneBuilder.SetRef(toggle, "tuning", tuning);
@@ -102,6 +105,8 @@ public static class WaxBallGloveSceneBuilder
         {
             var recorderSerialized = new SerializedObject(recorder);
             recorderSerialized.FindProperty("requireGripForButton").boolValue = true;
+            // 옆 그립 + B는 Depth 가림 켜기/끄기로 쓴다. CSV 기록은 컨트롤러 버튼으로 시작하지 않는다(Inspector에서 켠다).
+            recorderSerialized.FindProperty("startWithButton").boolValue = false;
             recorderSerialized.ApplyModifiedProperties();
         }
 
@@ -111,6 +116,7 @@ public static class WaxBallGloveSceneBuilder
         var depthManager = depth.AddComponent<Meta.XR.EnvironmentDepth.EnvironmentDepthManager>();
         var occlusion = depth.AddComponent<WaxBallDepthOcclusion>();
         WaxBallDevSceneBuilder.SetRef(occlusion, "depthManager", depthManager);
+        WaxBallDevSceneBuilder.SetRef(occlusion, "tuning", tuning);
 
         EditorSceneManager.MarkSceneDirty(root.scene);
         Selection.activeGameObject = root;
