@@ -7,7 +7,7 @@ using WaxBall;
 /// <summary>
 /// 열려 있는 Quest 씬에 장갑 모드(GloveGrip)를 붙이는 메뉴. 순서: Create Quest WaxBall Scene → Add WEART To Quest Scene → Add Glove Grip To Quest Scene.
 /// 다시 실행해도 중복되지 않는다(이전에 넣은 "GloveGrip" 오브젝트를 지우고 새로 넣는다). Create Quest WaxBall Scene을 다시 실행하면 이 구성도 지워지므로 이 메뉴를 다시 실행한다.
-/// 하는 일: 공 위치를 컨트롤러 기준으로 바꾸고(GloveBallAnchor), 손가락 인식 기반 공 위치·접촉 입력(BallCenterEstimator, HandContactAdapter, HandPinchGesture)을 끈다.
+/// 하는 일: 공 위치를 손목 또는 컨트롤러 기준으로 바꾸고(GloveBallAnchor), 손가락 인식 기반 공 위치·접촉 입력(BallCenterEstimator, HandContactAdapter, HandPinchGesture)을 끈다.
 /// 트리거를 grip으로 쓰지 않게 한다(트리거는 위치 맞추기 버튼).
 /// </summary>
 public static class WaxBallGloveSceneBuilder
@@ -30,10 +30,13 @@ public static class WaxBallGloveSceneBuilder
         var ball = machine.transform;
         var root = new GameObject(RootName);
 
-        // 1. 공 위치: 컨트롤러 기준
+        // 1. 공 위치: 손목(Hand, 기본) 또는 컨트롤러(Controller) 기준 — WaxBallTuning의 Glove Anchor Mode
         var anchor = root.AddComponent<GloveBallAnchor>();
         WaxBallDevSceneBuilder.SetRef(anchor, "tuning", tuning);
         WaxBallDevSceneBuilder.SetRef(anchor, "ball", ball);
+        var handSource = Object.FindObjectOfType<QuestHandFingertips>(true);
+        if (handSource != null) WaxBallDevSceneBuilder.SetRef(anchor, "handSource", handSource);
+        else Debug.LogWarning("QuestHandFingertips를 찾지 못했다. Hand 방식 공 위치가 동작하지 않는다.");
 
         // 2. 쥐기 입력: 장갑 굽힘값만 쓴다. 굽힘 입력(WeArtFingerCurl)은 WeArtGlove 오브젝트에 있다(Add WEART To Quest Scene).
         var contacts = machine.GetComponent<WaxBallContacts>();
@@ -100,6 +103,6 @@ public static class WaxBallGloveSceneBuilder
 
         EditorSceneManager.MarkSceneDirty(root.scene);
         Selection.activeGameObject = root;
-        Debug.Log("Glove Grip을 Quest 씬에 넣었다. 공 위치는 " + tuning.ballHand + " 컨트롤러 기준이다. 씬을 저장한 뒤 빌드한다.");
+        Debug.Log("Glove Grip을 Quest 씬에 넣었다. 공 위치 기준은 " + tuning.gloveAnchorMode + "(" + tuning.ballHand + "손)이다. 씬을 저장한 뒤 빌드한다.");
     }
 }

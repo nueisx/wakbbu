@@ -315,7 +315,7 @@ Mixed 구현: 작은 판(Voronoi 셀)마다 무작위 값을 둔다. 셀의 `Pie
 손가락 인식(핸드트래킹) 없이 **컨트롤러 + 장갑 굽힘값**만으로 쓰는 모드. 장갑을 낀 손은 Quest 손 인식이 불안정해서 만들었다.
 씬 만들기 순서: `WaxBall/Create Quest WaxBall Scene` → `WaxBall/Add WEART To Quest Scene` → `WaxBall/Add Glove Grip To Quest Scene`.
 
-- **공 위치** (`GloveBallAnchor`): Ball Hand 쪽 컨트롤러(손목·팔뚝에 묶음)를 따라간다. 손과 컨트롤러 동시 사용을 켠다. ALIGN(공이 공중에 고정)에서 진짜 공을 겹치고 트리거를 누르면 컨트롤러 기준으로 저장되어 FOLLOW가 된다. 저장값은 PlayerPrefs(`WaxBall.GloveBallAnchor`).
+- **공 위치** (`GloveBallAnchor`): Tuning의 `Glove Anchor Mode`로 고른다. **Hand(기본)** = Quest 손 추적의 Ball Hand 손목 위치·방향(신뢰도 Low여도 사용, `gloveHandSmoothingHz`로 부드럽게, 끊기면 마지막 위치 유지). 쥐는 자세는 고정: 손바닥 위, 공은 손바닥 위, 엄지는 공 앞(사용자 쪽), 검지·중지는 공 뒤. **Controller** = 팔에 묶은 컨트롤러(손과 컨트롤러 동시 사용을 켠다). ALIGN(공이 공중에 고정)에서 진짜 공을 겹치고 반대 손 트리거를 누르면 기준(손목/컨트롤러) 기준으로 저장되어 FOLLOW가 된다. 저장값은 PlayerPrefs(`WaxBall.GloveBallAnchor.Hand` / `WaxBall.GloveBallAnchor`). 디버그 `Ball:` 줄에 기준(Hand/Controller)과 추적 상태(tracked/low/lost)가 나온다.
 - **크기**: `WaxBallTuning.virtualBallDiameter`(기본 6.5cm, 진짜 공보다 크게).
 - **세기·접촉** (`GloveGrip`): `IFingerCurlSource`(WeArtFingerCurl)의 Closure만 쓴다. 접촉 자리는 공 로컬 방향(`gloveThumbDirection` 등), Closure ≥ `gloveAirFistClosure`(0.85)이면 접촉 없음. 캘리브레이션은 PlayerPrefs(`WaxBall.GloveCalibration`).
 - **손 가림** (`WaxBallDepthOcclusion`): Meta Depth API. `WaxShell`이 가림을 지원한다. 손 제거는 끈다. 오브젝트 `DepthOcclusion`의 Occlusion On으로 켜고 끈다.

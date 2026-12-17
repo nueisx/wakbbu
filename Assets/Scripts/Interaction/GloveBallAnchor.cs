@@ -4,7 +4,10 @@ using WaxBall;
 namespace Interaction
 {
     /// <summary>
-    /// 장갑 모드의 공 위치. 손가락 인식은 쓰지 않고, 공을 쥐는 손(Ball Hand)의 컨트롤러(손목이나 팔뚝에 묶어 둔다)를 따라간다.
+    /// 장갑 모드의 공 위치. 손가락 인식은 쓰지 않고 기준 하나만 따라간다(WaxBallTuning의 Glove Anchor Mode).
+    /// - Hand(기본): Quest 손 추적의 손목 위치·방향. 장갑 때문에 신뢰도가 Low여도 쓰고, 값을 부드럽게 따라가며, 추적이 끊기면 마지막 위치를 유지한다.
+    ///   쥐는 자세는 고정이다: 손바닥이 위, 공은 손바닥 위, 엄지는 공 앞(사용자 쪽), 검지·중지는 공 뒤.
+    /// - Controller: 공을 쥐는 손의 컨트롤러(손목이나 팔뚝에 묶어 둔다). 아래 설명은 이 방식에 해당한다.
     /// 컨트롤러는 손에 쥐지 않아도 추적이 유지되어야 하므로 시작할 때 "손과 컨트롤러 동시 사용"을 켠다(OVRManager의 Launch Simultaneous Hands Controllers도 씬 빌더가 켠다).
     ///
     /// 위치 맞추기: 정렬 상태(ALIGN)에서는 가상 공이 공중에 고정되어 있다. 진짜 공을 쥐고 가상 공과 겹친 뒤 반대 손 컨트롤러의 트리거를 누르면
@@ -19,6 +22,8 @@ namespace Interaction
         [SerializeField] private WaxBallTuning tuning;
         [Tooltip("가상 공(WaxBall 오브젝트).")]
         [SerializeField] private Transform ball;
+        [Tooltip("Hand 방식에서 손목 위치·방향을 읽는 Quest 손 추적 입력(QuestHandFingertips).")]
+        [SerializeField] private QuestHandFingertips handSource;
         [Tooltip("비워 두면 OVRCameraRig의 컨트롤러 앵커를 Ball Hand에 맞춰 찾는다.")]
         [SerializeField] private Transform leftControllerAnchor;
         [SerializeField] private Transform rightControllerAnchor;
@@ -27,7 +32,8 @@ namespace Interaction
         [SerializeField, Range(0f, 0.9f)] private float stickDeadZone = 0.2f;
         [SerializeField, Min(0.1f)] private float saveDelaySeconds = 1f;
 
-        private const string PrefsKey = "WaxBall.GloveBallAnchor";
+        private const string ControllerPrefsKey = "WaxBall.GloveBallAnchor";
+        private const string HandPrefsKey = "WaxBall.GloveBallAnchor.Hand";
 
         private WaxBallTuning Tuning => tuning != null ? tuning : WaxBallTuning.Default;
         private OVRCameraRig rig;
@@ -38,6 +44,8 @@ namespace Interaction
         private float saveAt = -1f;
         private bool simultaneousRequested;
         private bool simultaneousOk;
+        private HandTrackState handState = HandTrackState.Lost;
+        private bool smoothValid;
 
         /// <summary>FOLLOW 상태(저장한 위치로 컨트롤러를 따라가는 중)인가. false이면 ALIGN.</summary>
         public bool Following => following;
@@ -46,6 +54,9 @@ namespace Interaction
         public bool ControllerTracked => controllerTracked;
 
         public bool ShowAtTop => true;
+
+        private bool UseHand => Tuning.gloveAnchorMode == GloveAnchorMode.Hand;
+        private string PrefsKey => UseHand ? HandPrefsKey : ControllerPrefsKey;
 
         private OVRInput.Controller BallController => Tuning.ballHand == BallHand.Left ? OVRInput.Controller.LTouch : OVRInput.Controller.RTouch;
         private OVRInput.Controller ButtonController => Tuning.ballHand == BallHand.Left ? OVRInput.Controller.RTouch : OVRInput.Controller.LTouch;
@@ -79,6 +90,13 @@ namespace Interaction
             ApplyVirtualSize();
             LoadSaved();
 
+            if (UseHand)
+            {
+                if (handSource == null) handSource = FindObjectOfType<QuestHandFingertips>(true);
+                if (handSource == null) Debug.LogWarning("GloveBallAnchor: Hand 방식인데 QuestHandFingertips가 없다. 공이 움직이지 않는다.", this);
+                return;
+            }
+
             // 컨트롤러를 손에 쥐지 않고 묶어 두어도 추적이 이어지게 한다.
             simultaneousRequested = true;
             simultaneousOk = OVRInput.EnableSimultaneousHandsAndControllers();
@@ -95,18 +113,50 @@ namespace Interaction
             else ball.localScale = scale;
         }
 
-        private void LateUpdate()
+        // 기준 위치·방향(Hand = 손목, Controller = 컨트롤러 앵커). 추적이 끊기면 false.
+        private bool TryGetAnchorPose(out Vector3 position, out Quaternion rotation)
         {
+            position = default;
+            rotation = Quaternion.identity;
+            if (UseHand)
+            {
+                handState = handSource != null ? handSource.GetHandState() : HandTrackState.Lost;
+                return handState != HandTrackState.Lost && handSource.TryGetHandPose(out position, out rotation);
+            }
+
             var anchor = ControllerAnchor;
             controllerTracked = anchor != null && OVRInput.GetControllerPositionTracked(BallController) && OVRInput.GetControllerOrientationTracked(BallController);
+            if (!controllerTracked) return false;
+            position = anchor.position;
+            rotation = anchor.rotation;
+            return true;
+        }
 
-            if (OVRInput.GetDown(alignButton, ButtonController)) ToggleAlign(anchor);
-            ApplyNudge(anchor);
+        private void LateUpdate()
+        {
+            bool tracked = TryGetAnchorPose(out Vector3 anchorPosition, out Quaternion anchorRotation);
 
-            if (following && controllerTracked)
+            if (OVRInput.GetDown(alignButton, ButtonController)) ToggleAlign(tracked, anchorPosition, anchorRotation);
+            ApplyNudge(tracked, anchorRotation);
+
+            if (following && tracked)
             {
-                ball.position = anchor.TransformPoint(localPosition);
-                ball.rotation = anchor.rotation * localRotation;
+                Vector3 targetPosition = anchorPosition + anchorRotation * localPosition;
+                Quaternion targetRotation = anchorRotation * localRotation;
+                if (UseHand && smoothValid)
+                {
+                    // 손 추적은 떨리므로 부드럽게 따라간다. 끊겼다 돌아오면 마지막 자리에서 이어서 다가간다.
+                    float t = 1f - Mathf.Exp(-Tuning.gloveHandSmoothingHz * Time.unscaledDeltaTime);
+                    targetPosition = Vector3.Lerp(ball.position, targetPosition, t);
+                    targetRotation = Quaternion.Slerp(ball.rotation, targetRotation, t);
+                }
+                ball.position = targetPosition;
+                ball.rotation = targetRotation;
+                smoothValid = true;
+            }
+            else if (!following)
+            {
+                smoothValid = false;
             }
 
             if (saveAt >= 0f && Time.unscaledTime >= saveAt)
@@ -116,7 +166,7 @@ namespace Interaction
             }
         }
 
-        private void ToggleAlign(Transform anchor)
+        private void ToggleAlign(bool tracked, Vector3 anchorPosition, Quaternion anchorRotation)
         {
             if (following)
             {
@@ -124,18 +174,19 @@ namespace Interaction
                 return;
             }
 
-            if (anchor == null || !controllerTracked) return; // 컨트롤러가 안 보이면 저장할 수 없다
+            if (!tracked) return; // 기준이 안 보이면 저장할 수 없다
 
-            Quaternion facing = HeadYawRotation();
+            Quaternion facing = HeadYawRotation(); // 이 순간의 머리 방향이 공의 앞(-z = 사용자 쪽)이 된다
             ball.rotation = facing;
-            localPosition = anchor.InverseTransformPoint(ball.position);
-            localRotation = Quaternion.Inverse(anchor.rotation) * facing;
+            localPosition = Quaternion.Inverse(anchorRotation) * (ball.position - anchorPosition);
+            localRotation = Quaternion.Inverse(anchorRotation) * facing;
             following = true;
+            smoothValid = true;
             Save();
         }
 
-        // 오른쪽 스틱 미세 조정. ALIGN에서는 공을 월드에서, FOLLOW에서는 저장한 컨트롤러 기준 위치를 옮긴다.
-        private void ApplyNudge(Transform anchor)
+        // 오른쪽 스틱 미세 조정. ALIGN에서는 공을 월드에서, FOLLOW에서는 저장한 기준 위치를 옮긴다.
+        private void ApplyNudge(bool tracked, Quaternion anchorRotation)
         {
             Vector2 stick = OVRInput.Get(OVRInput.Axis2D.PrimaryThumbstick, ButtonController);
             if (stick.magnitude < stickDeadZone) return;
@@ -147,8 +198,8 @@ namespace Interaction
 
             if (following)
             {
-                if (anchor == null) return;
-                localPosition += anchor.InverseTransformVector(world);
+                if (!tracked) return;
+                localPosition += Quaternion.Inverse(anchorRotation) * world;
                 saveAt = Time.unscaledTime + saveDelaySeconds;
             }
             else
@@ -218,10 +269,14 @@ namespace Interaction
             get
             {
                 string hand = Tuning.ballHand == BallHand.Left ? "L" : "R";
+                string mode = UseHand ? "Hand" : "Controller";
+                string track = UseHand
+                    ? handState.ToString().ToLowerInvariant()
+                    : controllerTracked ? "tracked" : "lost";
                 string sim = simultaneousRequested && !simultaneousOk ? " (simul. hands+ctrl FAILED)" : "";
-                string track = controllerTracked ? "" : " | CTRL LOST";
-                if (!following) return $"Ball: ALIGN - overlap real ball, press {(Tuning.ballHand == BallHand.Left ? "R" : "L")}-Trigger{track}{sim}";
-                return $"Ball: FOLLOW {hand}-ctrl | off {localPosition.x * 1000f:0} {localPosition.y * 1000f:0} {localPosition.z * 1000f:0} mm{track}{sim}";
+                string where = $"{mode} {hand} | {track}";
+                if (!following) return $"Ball: ALIGN {where} - overlap real ball, press {(Tuning.ballHand == BallHand.Left ? "R" : "L")}-Trigger{sim}";
+                return $"Ball: FOLLOW {where} | off {localPosition.x * 1000f:0} {localPosition.y * 1000f:0} {localPosition.z * 1000f:0} mm{sim}";
             }
         }
     }

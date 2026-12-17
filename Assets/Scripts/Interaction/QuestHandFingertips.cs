@@ -3,6 +3,14 @@ using WaxBall;
 
 namespace Interaction
 {
+    /// <summary>손 추적 상태. Low는 신뢰도가 낮지만 위치는 나오는 상태(장갑을 낀 손).</summary>
+    public enum HandTrackState
+    {
+        Lost,
+        Low,
+        Tracked
+    }
+
     /// <summary>
     /// Quest 맨손 핸드트래킹에서 엄지·검지·중지 끝 위치와 손가락별 추적 신뢰도를 읽는 어댑터.
     /// 읽기만 하고 WaxBallContacts에는 아직 아무것도 넣지 않는다(접촉점 변환은 다음 단계).
@@ -84,6 +92,13 @@ namespace Interaction
             sample.worldPosition = tips[i].position;
             sample.highConfidence = hand.GetFingerConfidence(ToHandFinger(finger)) == OVRHand.TrackingConfidence.High;
             return true;
+        }
+
+        public HandTrackState GetHandState()
+        {
+            if (hand == null || skeleton == null || wrist == null) return HandTrackState.Lost;
+            if (!hand.IsTracked || !skeleton.IsInitialized || !skeleton.IsDataValid) return HandTrackState.Lost;
+            return hand.HandConfidence == OVRHand.TrackingConfidence.High ? HandTrackState.Tracked : HandTrackState.Low;
         }
 
         public bool TryGetHandPose(out Vector3 position, out Quaternion rotation)

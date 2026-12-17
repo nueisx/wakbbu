@@ -9,6 +9,13 @@ namespace WaxBall
         Right
     }
 
+    /// <summary>장갑 모드에서 공 위치의 기준. Hand = Quest 손 추적의 손목, Controller = 팔에 묶은 컨트롤러.</summary>
+    public enum GloveAnchorMode
+    {
+        Hand,
+        Controller
+    }
+
     /// <summary>
     /// 왁뿌볼 튜닝 값(상태 임계값, 파손 범위·속도, 섞임, 쪼개짐, Crunch 기준, 깨지는 시간 등)을 한 파일로 모은 설정.
     /// Assets/Settings/WaxBallTuning.asset 하나를 모든 씬(dev, Quest)의 컴포넌트가 참조한다.
@@ -251,6 +258,13 @@ namespace WaxBall
         [Tooltip("의심 값이 이 프레임 수 넘게 계속되면 진짜 움직임으로 인정하고 새 위치에서 다시 시작한다(필터가 고착되지 않게).")]
         [Range(1, 30)] public int fingertipRejectFrames = 6;
 
+        [Header("장갑 모드: 공 위치 기준")]
+        [Tooltip("Hand: Quest 손 추적의 손목(신뢰도 Low여도 사용, 끊기면 마지막 위치 유지). 쥐는 자세는 왼손 손바닥 위, 공은 손바닥 위, 엄지는 공 앞(사용자 쪽), 검지·중지는 공 뒤. Controller: 팔에 묶은 컨트롤러.")]
+        public GloveAnchorMode gloveAnchorMode = GloveAnchorMode.Hand;
+
+        [Tooltip("Hand 방식에서 손목 떨림을 줄이는 필터 차단 주파수(Hz). 낮을수록 부드럽지만 공이 늦게 따라온다.")]
+        [Range(1f, 30f)] public float gloveHandSmoothingHz = 8f;
+
         [Header("장갑 모드: 가상 공")]
         [Tooltip("화면에 그리는 가상 공 지름(m). 진짜 공(ballDiameter)보다 조금 크게 해서 진짜 공이 가상 공 밖으로 비치지 않게 한다.")]
         [Range(0.03f, 0.15f)] public float virtualBallDiameter = 0.065f;
@@ -259,7 +273,7 @@ namespace WaxBall
         [Range(0.002f, 0.05f)] public float gloveNudgeSpeed = 0.015f;
 
         [Header("장갑 모드: 접촉 자리와 세기")]
-        [Tooltip("엄지가 닿는 자리(공 로컬 방향). 공은 위치 맞추기 때의 사용자 방향(정면 = 사용자 쪽이 -z)을 따라 컨트롤러와 같이 돈다. 엄지는 공 앞(사용자 쪽).")]
+        [Tooltip("엄지가 닿는 자리(공 로컬 방향). 공은 위치 맞추기 순간의 머리 방향(-z = 사용자 쪽)을 기준으로 손목(또는 컨트롤러)과 같이 돈다. 엄지는 공 앞(사용자 쪽).")]
         public Vector3 gloveThumbDirection = new Vector3(0f, 0.15f, -1f);
 
         [Tooltip("검지가 닿는 자리(공 로컬 방향). 검지와 중지는 공 뒤쪽.")]
