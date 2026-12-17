@@ -258,6 +258,13 @@ namespace WaxBall
         [Tooltip("의심 값이 이 프레임 수 넘게 계속되면 진짜 움직임으로 인정하고 새 위치에서 다시 시작한다(필터가 고착되지 않게).")]
         [Range(1, 30)] public int fingertipRejectFrames = 6;
 
+        [Header("섞일수록 전체로 퍼짐")]
+        [Tooltip("Broken 이후 주무를 때 세기 변화량 1당 \"공 전체로 퍼진 정도\"(0~1)가 늘어나는 양. 퍼진 정도가 올라가면 손가락에서 먼 판(윗면, 앞면 포함)도 문턱이 낮은 것부터 깨진다. 0이면 꺼진다(손가락 주변만 깨짐).")]
+        [Range(0f, 0.3f)] public float mixSpreadPerKnead = 0.06f;
+
+        [Tooltip("깨진 판이 손가락에서 멀어도 주무르는 만큼 섞이는 비율(가장 많이 움직인 손가락의 변화량 × 이 값). 0이면 손가락 근처 판만 섞인다. 공 전체가 점토와 섞인 모습이 되려면 0보다 커야 한다.")]
+        [Range(0f, 1f)] public float mixSpreadKneadShare = 0.7f;
+
         [Header("장갑 모드: 공 위치 기준")]
         [Tooltip("Hand: Quest 손 추적의 손목(신뢰도 Low여도 사용, 끊기면 마지막 위치 유지). 쥐는 자세는 왼손 손바닥 위, 공은 손바닥 위, 엄지는 공 앞(사용자 쪽), 검지·중지는 공 뒤. Controller: 팔에 묶은 컨트롤러.")]
         public GloveAnchorMode gloveAnchorMode = GloveAnchorMode.Hand;
