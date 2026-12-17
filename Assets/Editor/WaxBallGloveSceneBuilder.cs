@@ -91,9 +91,6 @@ public static class WaxBallGloveSceneBuilder
         WaxBallDevSceneBuilder.SetRef(overlay, "tuning", tuning);
         WaxBallDevSceneBuilder.SetRef(overlay, "stateMachine", machine);
 
-        // WEART 캘리브레이션 다시 하기(이미 calibrated여도 처음부터)
-        root.AddComponent<WeArtRecalibrate>();
-
         // 3. 진동 켜기/끄기(오른손 B). 기록은 옆 그립 + B로 옮긴다.
         var toggle = root.AddComponent<WaxHaptics.HapticsToggle>();
         WaxBallDevSceneBuilder.SetRef(toggle, "tuning", tuning);

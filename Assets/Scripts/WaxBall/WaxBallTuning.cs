@@ -266,7 +266,7 @@ namespace WaxBall
         [Range(1f, 30f)] public float gloveHandSmoothingHz = 8f;
 
         [Tooltip("Hand 방식에서 트리거를 누르면 공이 붙는 자리: 손목에서 손바닥 중앙(가운뎃손가락 밑마디) 쪽으로 이만큼(m). 손바닥 위 자세 기준이다.")]
-        [Range(0f, 0.12f)] public float gloveHandPalmForward = 0.06f;
+        [Range(0f, 0.12f)] public float gloveHandPalmForward = 0.10f;
 
         [Tooltip("Hand 방식에서 공이 붙는 자리의 높이: 손바닥 위(월드 위쪽)로 공 반지름에 더하는 값(m). 0이면 공 아랫면이 손바닥 높이에 닿는다. 음수면 손바닥에 파묻힌다.")]
         [Range(-0.03f, 0.05f)] public float gloveHandPalmLift = 0f;
@@ -294,13 +294,13 @@ namespace WaxBall
         [Tooltip("중지가 닿는 자리(공 로컬 방향).")]
         public Vector3 gloveMiddleDirection = new Vector3(-0.35f, 0.25f, 0.9f);
 
-        [Tooltip("장갑 굽힘값(Closure)이 이 값 이상이면 공 없이 주먹을 쥔 것으로 보고 그 손가락의 세기를 0으로 한다(접촉 없음).")]
-        [Range(0.5f, 1f)] public float gloveAirFistClosure = 0.85f;
+        [Tooltip("허공 주먹 기준: 장갑 세기 캘리브레이션의 \"꽉 쥐기\" Closure보다 이만큼 이상 클 때만 공 없는 주먹으로 보고 그 손가락의 세기를 0으로 한다. 캘리브레이션 전에는 허공 주먹 판정을 하지 않는다.")]
+        [Range(0.02f, 0.5f)] public float gloveAirFistMargin = 0.1f;
 
         [Tooltip("장갑 굽힘 캘리브레이션을 안 했을 때 쓰는 값: 가볍게 쥘 때의 Closure. 세기 0.3에 해당한다.")]
         [Range(0.05f, 0.95f)] public float gloveDefaultLight = 0.35f;
 
-        [Tooltip("장갑 굽힘 캘리브레이션을 안 했을 때 쓰는 값: 꽉 쥘 때의 Closure. 세기 1에 해당한다. 허공 주먹 기준(gloveAirFistClosure)보다 작아야 한다.")]
+        [Tooltip("장갑 굽힘 캘리브레이션을 안 했을 때 쓰는 값: 꽉 쥘 때의 Closure. 세기 1에 해당한다.")]
         [Range(0.05f, 0.95f)] public float gloveDefaultFirm = 0.65f;
 
         [Tooltip("장갑 굽힘 캘리브레이션에서 가볍게 쥐는 시간과 꽉 쥐는 시간(초).")]

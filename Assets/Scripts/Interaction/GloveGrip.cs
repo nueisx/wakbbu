@@ -108,7 +108,8 @@ namespace Interaction
                 hasValue[i] = true;
                 closure[i] = smoothed[i];
 
-                airFist[i] = closure[i] >= t.gloveAirFistClosure;
+                // 캘리브레이션 전에는 허공 주먹 판정을 끈다. 한 뒤에는 꽉 쥐기 값보다 margin 이상 클 때만 AIR.
+                airFist[i] = calibrated && closure[i] >= firm[i] + t.gloveAirFistMargin;
                 if (airFist[i])
                 {
                     pressure[i] = 0f;
@@ -188,13 +189,13 @@ namespace Interaction
                 return;
             }
 
-            // Firm 끝: 손가락마다 Light < Firm 이고 허공 주먹 기준보다 작아야 인정한다. 못 미치는 손가락은 이전 값을 유지한다.
+            // Firm 끝: 손가락마다 Firm이 Light보다 MinRange 이상 커야 인정한다. 못 미치는 손가락은 이전 값을 유지한다.
             int accepted = 0;
             for (int i = 0; i < sum.Length; i++)
             {
                 float firmMeasured = samples[i] > 0 ? sum[i] / samples[i] : -1f;
                 if (lightMeasured[i] < 0f || firmMeasured < 0f) continue;
-                if (firmMeasured - lightMeasured[i] < MinRange || firmMeasured >= Tuning.gloveAirFistClosure) continue;
+                if (firmMeasured - lightMeasured[i] < MinRange) continue;
                 light[i] = lightMeasured[i];
                 firm[i] = firmMeasured;
                 accepted++;
@@ -207,7 +208,7 @@ namespace Interaction
                 SaveCalibration();
                 Message($"Glove cal: done ({accepted}/3 fingers)");
             }
-            else Message("Glove cal: failed (squeeze harder, keep below air-fist limit)");
+            else Message("Glove cal: failed (squeeze harder than the light grip)");
         }
 
         private void Message(string text)
