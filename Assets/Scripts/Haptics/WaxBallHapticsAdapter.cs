@@ -45,6 +45,9 @@ namespace WaxHaptics
             if (!_hapticsOn) return;
             switch (next)
             {
+                case WaxBallState.Cracked when prev < WaxBallState.Cracked:
+                    _player.PlayCrack();            // 소리 "딱"·균열 화면과 같은 순간
+                    break;
                 case WaxBallState.Broken:
                     _player.PlayBreak();            // 저항 해제 + 파삭
                     break;
@@ -68,7 +71,7 @@ namespace WaxHaptics
             if (!_hapticsOn) return;
             // 1~3) 깨지기 전(Idle/Pressed/Cracked): 쥐면 바로 딱딱한 껍질 저항, Broken 기준에서 파삭(StateChanged)
             if (stateMachine.State <= WaxBallState.Cracked)
-                _player.SetPressByGrip(stateMachine.Grip);
+                _player.SetHold(stateMachine.State >= WaxBallState.Pressed, stateMachine.State == WaxBallState.Cracked); // 화면·소리와 같은 상태 기준
             // 4~5) 깨진 뒤: 섞임 진행도에 따라 주무를 때 진동이 굵은 바삭 → 잘게 → 말랑으로 바뀐다(Crunched에서 재생)
             else
                 _player.SetMixProgress(stateMachine.MixProgress);
