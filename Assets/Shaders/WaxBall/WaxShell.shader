@@ -91,6 +91,8 @@ Shader "WaxBall/WaxShell"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
             #include "Packages/com.meta.xr.sdk.core/Shaders/EnvironmentDepth/URP/EnvironmentOcclusionURP.hlsl"
 
+            float _WaxDepthMargin; // 전역(WaxBallDepthOcclusion이 Tuning 값을 넣는다): 가상 공 표면보다 이만큼 이상 앞의 물체만 공을 가린다(m)
+
             CBUFFER_START(UnityPerMaterial)
                 half4 _ShellColor;
                 half4 _ClayColor;
@@ -475,7 +477,9 @@ Shader "WaxBall/WaxShell"
                                          + smoothstep(0.78, 0.97, grazing) * _CasingEdge * 0.4);
 
                 half4 color = half4(albedo * diffuse + edge, 1);
-                META_DEPTH_OCCLUDE_OUTPUT_PREMULTIPLY_WORLDPOS(input.positionWS, color, 0);
+                // 공 표면을 카메라 쪽으로 _WaxDepthMargin만큼 당겨서 비교한다. 진짜 공 표면(가상 공 바로 안쪽)이 공을 흐리게 가리지 않는다.
+                float3 occlusionPos = input.positionWS + normalize(_WorldSpaceCameraPos - input.positionWS) * _WaxDepthMargin;
+                META_DEPTH_OCCLUDE_OUTPUT_PREMULTIPLY_WORLDPOS(occlusionPos, color, 0);
                 return color;
             }
             ENDHLSL

@@ -8,7 +8,7 @@ using WaxHaptics;
 namespace Interaction
 {
     /// <summary>
-    /// 시연용 디버그 글자 켜기/끄기. 기본은 꺼짐이고, 꺼져 있어도 시야 왼쪽 아래 구석에 작은 한 줄(State, Haptics, Sound, Glove)만 보인다.
+    /// 시연용 디버그 글자 켜기/끄기. 기본은 꺼짐이고, 꺼져 있어도 시야 왼쪽 아래 구석에 작은 한 줄(State, Haptics, Sound, Depth, Glove)만 보인다.
     /// 켜고 끄기: 반대 손 컨트롤러의 옆 그립 + 트리거(에디터에서는 D 키). 옆 그립을 누른 채일 때 트리거의 위치 맞추기는 동작하지 않는다.
     /// 자세한 디버그 글자는 Canvas만 끄므로(오브젝트는 켜 둔다) 꺼져 있어도 Crunch 횟수 같은 집계는 이어진다. 화면 문자열은 영어다.
     /// </summary>
@@ -21,6 +21,7 @@ namespace Interaction
         [SerializeField] private WaxBallHapticsAdapter haptics;
         [SerializeField] private WaxBallAudio audioPlayer;
         [SerializeField] private WeArtAutoConnect glove;
+        [SerializeField] private WaxBallDepthOcclusion depth;
         [SerializeField] private bool detailsOn = false;
         [SerializeField] private OVRInput.Button toggleButton = OVRInput.Button.PrimaryIndexTrigger;
         [SerializeField] private OVRInput.Button modifierButton = OVRInput.Button.PrimaryHandTrigger;
@@ -50,6 +51,7 @@ namespace Interaction
             if (haptics == null) haptics = FindObjectOfType<WaxBallHapticsAdapter>();
             if (audioPlayer == null) audioPlayer = FindObjectOfType<WaxBallAudio>();
             if (glove == null) glove = FindObjectOfType<WeArtAutoConnect>();
+            if (depth == null) depth = FindObjectOfType<WaxBallDepthOcclusion>();
             BuildCompactLabel();
             ApplyVisibility();
         }
@@ -65,7 +67,7 @@ namespace Interaction
                 string state = stateMachine != null ? stateMachine.State.ToString() : "-";
                 string hap = haptics != null ? (haptics.HapticsOn ? "ON" : "OFF") : "-";
                 string snd = audioPlayer != null ? (audioPlayer.SoundOn ? "ON" : "OFF") : "-";
-                compactLabel.text = $"State {state} | Haptics {hap} | Sound {snd} | {GloveText()}";
+                compactLabel.text = $"State {state} | Haptics {hap} | Sound {snd} | Depth {(depth != null ? (depth.OcclusionOn ? "ON" : "OFF") : "-")} | {GloveText()}";
             }
         }
 
@@ -97,7 +99,7 @@ namespace Interaction
             go.transform.localScale = Vector3.one * 0.0004f;
             go.GetComponent<Canvas>().renderMode = RenderMode.WorldSpace;
             var rect = (RectTransform)go.transform;
-            rect.sizeDelta = new Vector2(900f, 44f);
+            rect.sizeDelta = new Vector2(1050f, 44f);
             rect.pivot = new Vector2(0f, 0.5f);
 
             var bg = new GameObject("Background", typeof(Image));
