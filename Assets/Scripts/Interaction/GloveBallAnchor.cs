@@ -136,7 +136,8 @@ namespace Interaction
         {
             bool tracked = TryGetAnchorPose(out Vector3 anchorPosition, out Quaternion anchorRotation);
 
-            if (OVRInput.GetDown(alignButton, ButtonController)) ToggleAlign(tracked, anchorPosition, anchorRotation);
+            // 옆 그립을 누른 채 트리거는 디버그 글자 켜기/끄기(DebugOverlay)라서 위치 맞추기에서 뺀다.
+            if (OVRInput.GetDown(alignButton, ButtonController) && !OVRInput.Get(verticalModifier, ButtonController)) ToggleAlign(tracked, anchorPosition, anchorRotation);
             ApplyNudge(tracked, anchorRotation);
 
             if (following && tracked)

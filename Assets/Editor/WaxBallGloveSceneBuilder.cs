@@ -86,6 +86,11 @@ public static class WaxBallGloveSceneBuilder
         if (autoConnect != null) WaxBallDevSceneBuilder.SetRef(placer, "autoConnect", autoConnect);
         else Debug.LogWarning("WeArtAutoConnect를 찾지 못했다. 연결되면 연결 화면을 숨기는 기능이 동작하지 않는다.");
 
+        // 디버그 글자 켜기/끄기(옆 그립 + 트리거). 기본은 꺼짐이고 구석에 작은 한 줄만 보인다.
+        var overlay = root.AddComponent<DebugOverlay>();
+        WaxBallDevSceneBuilder.SetRef(overlay, "tuning", tuning);
+        WaxBallDevSceneBuilder.SetRef(overlay, "stateMachine", machine);
+
         // 3. 진동 켜기/끄기(오른손 B). 기록은 옆 그립 + B로 옮긴다.
         var toggle = root.AddComponent<WaxHaptics.HapticsToggle>();
         WaxBallDevSceneBuilder.SetRef(toggle, "tuning", tuning);
