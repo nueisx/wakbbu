@@ -272,8 +272,14 @@ namespace WaxBall
         [Range(-0.03f, 0.05f)] public float gloveHandPalmLift = 0f;
 
         [Header("장갑 모드: 가상 공")]
-        [Tooltip("화면에 그리는 가상 공 지름(m). 진짜 공(ballDiameter)보다 조금 크게 해서 진짜 공이 가상 공 밖으로 비치지 않게 한다.")]
-        [Range(0.03f, 0.15f)] public float virtualBallDiameter = 0.065f;
+        [Tooltip("화면에 그리는 가상 공 지름(m)의 기본값. 진짜 공(ballDiameter)보다 크게 해서 진짜 공이 가상 공 밖으로 비치지 않게 한다(기본 7.5cm).")]
+        [Range(0.03f, 0.15f)] public float virtualBallDiameter = 0.075f;
+
+        [Tooltip("Quest에서 오른손 옆 그립 + 스틱 좌우로 지름을 바꿀 때 한 번에 바꾸는 크기(m). 정한 값은 PlayerPrefs에 저장되어 Virtual Ball Diameter보다 우선한다.")]
+        [Range(0.001f, 0.01f)] public float gloveDiameterStep = 0.005f;
+
+        [Tooltip("Depth API 가림 여유(m): 가상 공 표면보다 이만큼 이상 앞에 있는 실제 물체만 공을 가린다. 진짜 공 표면이 가상 공을 흐리게 가리는 것을 막는다.")]
+        [Range(0f, 0.1f)] public float depthOcclusionMargin = 0.03f;
 
         [Tooltip("오른쪽 스틱으로 공 위치를 미세 조정하는 속도(m/s). 스틱을 끝까지 밀었을 때 값이다(0.015 = 초당 15mm).")]
         [Range(0.002f, 0.05f)] public float gloveNudgeSpeed = 0.015f;

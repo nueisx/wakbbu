@@ -35,6 +35,7 @@ namespace Interaction
 
         private const string ControllerPrefsKey = "WaxBall.GloveBallAnchor";
         private const string HandPrefsKey = "WaxBall.GloveBallAnchor.Hand";
+        private const string DiameterPrefsKey = "WaxBall.GloveBallDiameter";
 
         private WaxBallTuning Tuning => tuning != null ? tuning : WaxBallTuning.Default;
         private OVRCameraRig rig;
@@ -47,6 +48,8 @@ namespace Interaction
         private bool simultaneousOk;
         private HandTrackState handState = HandTrackState.Lost;
         private bool smoothValid;
+        private float diameter;
+        private bool diameterStickArmed = true;
 
         /// <summary>FOLLOW 상태(저장한 위치로 컨트롤러를 따라가는 중)인가. false이면 ALIGN.</summary>
         public bool Following => following;
@@ -91,8 +94,9 @@ namespace Interaction
                 return;
             }
 
+            diameter = LoadDiameter();
             ApplyVirtualSize();
-            LoadSaved();
+            // 위치는 예전 저장값을 불러오지 않는다. 앱을 켤 때는 항상 ALIGN으로 시작해서 트리거로 맞춘다.
 
             if (UseHand)
             {
@@ -111,7 +115,7 @@ namespace Interaction
         public void ApplyVirtualSize()
         {
             if (ball == null) return;
-            Vector3 scale = Vector3.one * Tuning.virtualBallDiameter;
+            Vector3 scale = Vector3.one * (diameter > 0f ? diameter : Tuning.virtualBallDiameter);
             var visual = ball.GetComponent<WaxBallShellVisual>();
             if (visual != null) visual.SetBaseScale(scale);
             else ball.localScale = scale;
@@ -190,7 +194,7 @@ namespace Interaction
                 Vector3 toPalm = middleBase - anchorPosition;
                 if (toPalm.sqrMagnitude < 1e-6f) return;
                 var t = Tuning;
-                ball.position = anchorPosition + toPalm.normalized * t.gloveHandPalmForward + Vector3.up * (t.virtualBallDiameter * 0.5f + t.gloveHandPalmLift);
+                ball.position = anchorPosition + toPalm.normalized * t.gloveHandPalmForward + Vector3.up * (diameter * 0.5f + t.gloveHandPalmLift);
             }
             localPosition = Quaternion.Inverse(anchorRotation) * (ball.position - anchorPosition);
             localRotation = Quaternion.Inverse(anchorRotation) * facing;
@@ -203,11 +207,13 @@ namespace Interaction
         private void ApplyNudge(bool tracked, Quaternion anchorRotation)
         {
             Vector2 stick = OVRInput.Get(OVRInput.Axis2D.PrimaryThumbstick, ButtonController);
+            UpdateDiameter(stick);
             if (stick.magnitude < stickDeadZone) return;
 
             bool vertical = OVRInput.Get(verticalModifier, ButtonController);
             Quaternion yaw = HeadYawRotation();
-            Vector3 delta = vertical ? new Vector3(stick.x, stick.y, 0f) : new Vector3(stick.x, 0f, stick.y);
+            // 옆 그립을 누르고 있으면 스틱 위아래 = 높이, 좌우 = 지름(UpdateDiameter)이라서 좌우로는 위치를 옮기지 않는다.
+            Vector3 delta = vertical ? new Vector3(0f, stick.y, 0f) : new Vector3(stick.x, 0f, stick.y);
             Vector3 world = yaw * delta * (Tuning.gloveNudgeSpeed * Time.unscaledDeltaTime);
 
             if (following)
@@ -220,6 +226,27 @@ namespace Interaction
             {
                 ball.position += world;
             }
+        }
+
+        // 옆 그립 + 스틱 좌우를 한 번 밀 때마다 지름이 gloveDiameterStep(0.5cm)씩 바뀐다. 정한 값은 저장한다.
+        private void UpdateDiameter(Vector2 stick)
+        {
+            bool grip = OVRInput.Get(verticalModifier, ButtonController);
+            if (!grip || Mathf.Abs(stick.x) < 0.3f) { diameterStickArmed = true; return; }
+            if (!diameterStickArmed || Mathf.Abs(stick.x) < 0.7f) return;
+            diameterStickArmed = false;
+
+            float step = Tuning.gloveDiameterStep;
+            diameter = Mathf.Clamp(Mathf.Round((diameter + Mathf.Sign(stick.x) * step) / step) * step, 0.04f, 0.12f);
+            ApplyVirtualSize();
+            try { PlayerPrefs.SetFloat(DiameterPrefsKey, diameter); PlayerPrefs.Save(); }
+            catch (System.Exception e) { Debug.LogWarning("GloveBallAnchor: 지름을 저장하지 못했다. " + e.Message); }
+        }
+
+        private float LoadDiameter()
+        {
+            try { return Mathf.Clamp(PlayerPrefs.GetFloat(DiameterPrefsKey, Tuning.virtualBallDiameter), 0.04f, 0.12f); }
+            catch { return Tuning.virtualBallDiameter; }
         }
 
         private static Quaternion HeadYawRotation()
@@ -288,7 +315,7 @@ namespace Interaction
                     ? handState.ToString().ToLowerInvariant()
                     : controllerTracked ? "tracked" : "lost";
                 string sim = simultaneousRequested && !simultaneousOk ? " (simul. hands+ctrl FAILED)" : "";
-                string where = $"{mode} {hand} | {track}";
+                string where = $"{mode} {hand} | {track} | {diameter * 100f:0.0} cm";
                 if (!following) return $"Ball: ALIGN {where} - {(UseHand ? "hold ball palm-up, press" : "overlap real ball, press")} {(Tuning.ballHand == BallHand.Left ? "R" : "L")}-Trigger{sim}";
                 return $"Ball: FOLLOW {where} | off {localPosition.x * 1000f:0} {localPosition.y * 1000f:0} {localPosition.z * 1000f:0} mm{sim}";
             }
