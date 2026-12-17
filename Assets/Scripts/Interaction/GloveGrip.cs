@@ -47,6 +47,8 @@ namespace Interaction
         private string calMessage = "";
         private float calMessageUntil;
 
+        private GloveBallAnchor anchor;
+
         public bool ShowAtTop => true;
 
         private void Awake()
@@ -54,6 +56,7 @@ namespace Interaction
             source = curlSource as IFingerCurlSource;
             if (source == null) Debug.LogError("GloveGrip: curlSource가 IFingerCurlSource가 아니다.", this);
             if (contacts == null) contacts = FindObjectOfType<WaxBallContacts>();
+            anchor = FindObjectOfType<GloveBallAnchor>();
             ResetToDefaults();
             LoadCalibration();
         }
@@ -80,6 +83,11 @@ namespace Interaction
             if (OVRInput.Get(modifierButton, ButtonController) && OVRInput.GetDown(calibrateButton, ButtonController)) StartCalibration();
 
             if (source == null || contacts == null) return;
+
+            // 위치 맞추기(ALIGN) 전에는 공이 손에 없으므로 접촉을 넣지 않는다(맞추기 전에 깨지지 않게). 굽힘 값 읽기와 캘리브레이션은 계속한다.
+            bool blocked = anchor != null && !anchor.Aligned;
+            if (blocked) contacts.ClearAllContacts();
+
             var t = Tuning;
             float alpha = 1f - Mathf.Exp(-2f * Mathf.PI * t.gloveSmoothingHz * Time.unscaledDeltaTime);
 
@@ -109,7 +117,8 @@ namespace Interaction
                 }
 
                 pressure[i] = ToPressure(i, closure[i]);
-                contacts.SetContactLocal(finger, Direction(finger), pressure[i]);
+                if (blocked) pressure[i] = 0f;
+                else contacts.SetContactLocal(finger, Direction(finger), pressure[i]);
             }
 
             if (phase != CalPhase.None) UpdateCalibration();
