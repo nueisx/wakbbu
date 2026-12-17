@@ -35,7 +35,7 @@ namespace Interaction
         private readonly float[] closure = new float[WaxBallStateMachine.FingerCount];
         private readonly float[] pressure = new float[WaxBallStateMachine.FingerCount];
         private readonly bool[] airFist = new bool[WaxBallStateMachine.FingerCount];
-        private readonly float[] light = new float[WaxBallStateMachine.FingerCount];
+        private readonly float[] lightValue = new float[WaxBallStateMachine.FingerCount];
         private readonly float[] firm = new float[WaxBallStateMachine.FingerCount];
         private bool calibrated;
 

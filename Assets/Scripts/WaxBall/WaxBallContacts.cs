@@ -35,7 +35,6 @@ namespace WaxBall
         [SerializeField] private bool driveGrip;
         [SerializeField] private GripAggregation aggregation = GripAggregation.Max;
 
-        public GripAggregation Aggregation { get => aggregation; set => aggregation = value; }
 
         private readonly FingerContact[] contacts = new FingerContact[MaxContacts];
         private bool drivingGrip;
