@@ -317,11 +317,14 @@ Mixed 구현: 작은 판(Voronoi 셀)마다 무작위 값을 둔다. 셀의 `Pie
 
 - **공 위치** (`GloveBallAnchor`): Tuning의 `Glove Anchor Mode`로 고른다. **Hand(기본)** = Quest 손 추적의 Ball Hand 손목 위치·방향(신뢰도 Low여도 사용, `gloveHandSmoothingHz`로 부드럽게, 끊기면 마지막 위치 유지). 쥐는 자세는 고정: 손바닥 위, 공은 손바닥 위, 엄지는 공 앞(사용자 쪽), 검지·중지는 공 뒤. **Controller** = 팔에 묶은 컨트롤러(손과 컨트롤러 동시 사용을 켠다). ALIGN(공이 공중에 고정)에서 진짜 공을 겹치고 반대 손 트리거를 누르면 기준(손목/컨트롤러) 기준으로 저장되어 FOLLOW가 된다. 저장값은 PlayerPrefs(`WaxBall.GloveBallAnchor.Hand` / `WaxBall.GloveBallAnchor`). 앱을 켤 때는 저장한 위치를 불러오지 않고 항상 ALIGN으로 시작한다. 디버그 `Ball:` 줄에 기준(Hand/Controller)과 추적 상태(tracked/low/lost)가 나온다.
 - **크기**: `WaxBallTuning.virtualBallDiameter`(기본 7.5cm, 진짜 공보다 크게). Quest에서 옆 그립 + 스틱 좌우로 0.5cm씩 바꾸고 `PlayerPrefs`(`WaxBall.GloveBallDiameter`)에 저장한다. 화면 `Ball:` 줄에 지름(cm)이 나온다.
-- **세기·접촉** (`GloveGrip`): `IFingerCurlSource`(WeArtFingerCurl)의 Closure만 쓴다. 접촉 자리는 공 로컬 방향(`gloveThumbDirection` 등), 허공 주먹(AIR)은 장갑 캘리브레이션 "꽉 쥐기" 값보다 `gloveAirFistMargin`(0.1) 이상 클 때만 접촉 없음(캘리브레이션 전에는 판정 안 함). 공 전체 grip은 손가락별 세기의 최댓값(Max)이라 한 손가락만 반응해도 깨진다. 리셋 뒤에는 손을 풀 때까지 기다리지 않고 `gloveResetIgnoreSeconds`(1.5초) 동안만 입력을 무시한다. 캘리브레이션은 PlayerPrefs(`WaxBall.GloveCalibration`).
-- **손 가림** (`WaxBallDepthOcclusion`): Meta Depth API. `WaxShell`이 가림을 지원한다. 손 제거는 끈다. 오브젝트 `DepthOcclusion`의 Occlusion On으로 켜고 끈다.
+- **세기·접촉** (`GloveGrip`): `IFingerCurlSource`(WeArtFingerCurl)의 Closure만 쓴다. 접촉 자리는 공 로컬 방향(`gloveThumbDirection` 등): 손바닥 위 자세에서 위에서 내려다보므로 엄지는 앞쪽 위, 검지·중지는 뒤쪽 위(공 윗면 쪽), 허공 주먹(AIR)은 장갑 캘리브레이션 "꽉 쥐기" 값보다 `gloveAirFistMargin`(0.1) 이상 클 때만 접촉 없음(캘리브레이션 전에는 판정 안 함). 공 전체 grip은 손가락별 세기의 최댓값(Max)이라 한 손가락만 반응해도 깨진다. 리셋 뒤에는 손을 풀 때까지 기다리지 않고 `gloveResetIgnoreSeconds`(1.5초) 동안만 입력을 무시한다. 캘리브레이션은 PlayerPrefs(`WaxBall.GloveCalibration`).
+- **손 가림** (`WaxBallDepthOcclusion`): Meta Depth API. **기본 꺼짐, 씬 빌더가 붙이지 않는다(한계로 남김).** 코드와 `WaxShell` 가림 지원은 남아 있어서 쓰려면 `EnvironmentDepthManager`와 이 컴포넌트를 직접 붙이고 Occlusion On을 켠다.
 - **진동 켜기/끄기** (`HapticsToggle`, Haptics 폴더).
 - **소리** (`WaxAudio.WaxBallAudio`, `Assets/Scripts/Audio/`): 상태·Crunched 이벤트를 구독해 공 위치에서 3D로 재생한다. wav는 `Assets/Audio/WakbbuAudio/`. 씬에는 `WaxBall/Add Sound To Scene`으로 붙인다.
 - **WEART 화면 정리** (`WeArtUiPlacer`): WEART 가상 손(`WEARTLeftHand`/`WEARTRightHand`)은 렌더러만 끈다. 장갑 연결 화면(`BleConnectionPanel`)은 시작 1.5초 뒤 눈앞 1m(머리 좌우 방향, 똑바로)에 놓고, 장갑이 연결되면 Canvas만 꺼서 숨긴다(끊기면 다시 보임).
+- **장갑 연결 끊김** (`GloveConnectionWatch`): 연결됐던 장갑이 끊기면 상태 줄에 `Glove LOST`, 다시 붙으면 `calibrate again` 안내(SDK가 calibrated를 지우므로 스틱 클릭이 처음 캘리브레이션처럼 동작).
+- **FOLLOW → ALIGN**: 트리거를 1초 길게 눌러야 돌아간다(`GloveBallAnchor.holdToAlignSeconds`). ALIGN → FOLLOW는 한 번 누르면 된다.
+- **시각(장갑 모드)**: Broken 이후 주무를수록 깨진 판이 손가락에서 먼 판까지 퍼지고(`mixSpreadPerKnead`) 깨진 판 전체가 조금씩 섞인다(`mixSpreadKneadShare`). Cracked 균열은 첫 균열 시작점에서 곁가지 `crackBranches`(기본 2)갈래가 더 뻗는다.
 - 끄는 것: `BallCenterEstimator`, `HandContactAdapter`, `HandPinchGesture`(컴포넌트만 꺼 둔다). 트리거는 grip으로 쓰지 않는다.
 
 ### 오른손 컨트롤러 버튼 (Ball Hand = Left일 때)
@@ -330,12 +333,12 @@ Mixed 구현: 작은 판(Voronoi 셀)마다 무작위 값을 둔다. 셀의 `Pie
 | A | 리셋(새 공) |
 | 옆 그립 누른 채 A | 소리 켜기/끄기 (에디터: M 키) |
 | B | 진동 켜기/끄기 |
-| 트리거 | 위치 맞추기 (ALIGN ↔ FOLLOW 저장) |
+| 트리거 | ALIGN → FOLLOW: 한 번 누르면 손바닥 위에 붙음. FOLLOW → ALIGN: 1초 길게 누름 |
 | 옆 그립 누른 채 트리거 | 디버그 글자 켜기/끄기 (기본 꺼짐, 꺼져 있으면 왼쪽 아래에 State/Haptics/Sound/Glove 한 줄. 에디터: D 키) |
 | 스틱 | 공 위치 미세 조정: 좌우·앞뒤 (머리 방향 기준) |
 | 옆 그립 누른 채 스틱 위아래 | 공 위치 위아래 |
 | 스틱 누르기 | WEART 캘리브레이션 시작 |
 | 옆 그립 누른 채 스틱 누르기 | 장갑 세기 캘리브레이션 (가볍게 3초 → 꽉 3초) |
-| 옆 그립 누른 채 B | Depth(손 가림) 켜기/끄기 (에디터: O 키). CSV 기록은 컨트롤러 버튼으로 시작하지 않는다 |
+| 옆 그립 누른 채 B | 기록(CSV) 시작 |
 | 옆 그립 누른 채 스틱 좌우 | 가상 공 지름 ∓0.5cm (저장됨) |
 | 스틱 클릭 | WEART 캘리브레이션 (앱을 켠 뒤 처음 한 번만 동작) |
