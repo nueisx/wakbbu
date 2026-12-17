@@ -84,6 +84,27 @@ namespace WaxHaptics
         [Range(0.02f, 0.5f)] public float crunchBurstSec = 0.06f;
         [Tooltip("다 섞였을 때 한 번 진동 길이(초) - 길수록 뭉개지는 느낌")]
         [Range(0.02f, 0.5f)] public float softBurstSec = 0.12f;
+        [Header("④-2 단계별 리듬 (주무를 때 느낌 차이를 크게)")]
+        [Tooltip("굵은 바삭: 한 번 '탁' 길이(초)")]
+        [Range(0.02f, 0.3f)] public float coarsePulseSec = 0.09f;
+        [Tooltip("잘게: '타다닥' 몇 번")]
+        [Range(1, 6)] public int finePulseCount = 3;
+        [Tooltip("잘게: 한 번 길이(초)")]
+        [Range(0.01f, 0.1f)] public float finePulseSec = 0.02f;
+        [Tooltip("잘게: 사이 쉬는 시간(초)")]
+        [Range(0.01f, 0.1f)] public float fineGapSec = 0.02f;
+        [Tooltip("잘게: 세기 배율")]
+        [Range(0f, 1f)] public float fineVolumeScale = 0.7f;
+        [Tooltip("말랑: 길게 '우웅' 길이(초)")]
+        [Range(0.1f, 1f)] public float softLongSec = 0.35f;
+
+        [Header("④-3 깨진 뒤 ~ 다 섞일 때까지 손끝 저항")]
+        [Tooltip("깨진 직후 남는 약한 저항 ('덜 말랑'). 섞일수록 0으로 줄어든다")]
+        [Range(0f, 1f)] public float brokenFirmForce = 0.3f;
+        [Tooltip("말랑 단계(Soft From 이후) 진동 세기 배율 - 아주 약하게")]
+        [Range(0f, 1f)] public float softEndVolumeScale = 0.12f;
+        [Tooltip("다 섞인 뒤(100%)에는 진동을 아예 끔")]
+        public bool silentWhenMixed = true;
         [Tooltip("깨진 뒤 손끝에 남기는 약한 저항 (0이면 없음)")]
         [Range(0f, 1f)] public float afterBreakForce = 0f;
 
@@ -215,11 +236,12 @@ namespace WaxHaptics
         // ---------- ④ 바삭 ----------
 
         /// <summary>섞임 진행도(0~1)를 갱신. 팀 상태머신의 MixProgress를 그대로 넣으면 된다.</summary>
-        public void SetMixProgress(float progress)
+        public void SetMixProgress(float progress, bool touching = true)
         {
             MixProgress = Mathf.Clamp01(progress);
-            if (afterBreakForce > 0f && _releaseRoutine == null && !Holding)
-                SetForceAll(afterBreakForce * (1f - 0.5f * MixProgress));
+            if (_releaseRoutine != null || _breakRoutine != null || Holding) return; // 파삭(쑥 꺼짐) 끝난 뒤부터
+            float firm = Mathf.Max(brokenFirmForce, afterBreakForce) * (1f - MixProgress); // 섞일수록 0으로
+            SetForceAll(touching ? firm : 0f);
         }
 
         /// <summary>
@@ -229,26 +251,36 @@ namespace WaxHaptics
         public void PlayCrunch(HapticFinger finger, float strength)
         {
             float p = MixProgress;
-            TextureType type = p >= softFrom ? softTexture : p >= fineFrom ? fineTexture : crunchTexture;
-            float vol = Mathf.Lerp(crunchMinVolume, crunchMaxVolume, Mathf.Clamp01(strength))
-                        * Mathf.Lerp(1f, softVolumeScale, p);
-            float sec = Mathf.Lerp(crunchBurstSec, softBurstSec, p);
-            StartBurst((int)finger, type, vol, sec);
+            float baseVol = Mathf.Lerp(crunchMinVolume, crunchMaxVolume, Mathf.Clamp01(strength));
+            int i = (int)finger;
+            if (p >= 1f && silentWhenMixed) return;                                                    // 다 섞임: 진동 없음 (공 자체가 말랑)
+            if (p >= softFrom)
+                StartPattern(i, softTexture, baseVol * softEndVolumeScale, softLongSec, 1, 0f);       // 말랑: 아주 약하게 길게 "우웅"
+            else if (p >= fineFrom)
+                StartPattern(i, fineTexture, baseVol * fineVolumeScale, finePulseSec, finePulseCount, fineGapSec); // 잘게: "타다닥"
+            else
+                StartPattern(i, crunchTexture, baseVol, coarsePulseSec, 1, 0f);                        // 굵게: 센 "탁"
         }
 
-        private void StartBurst(int i, TextureType type, float volume, float sec)
+        private void StartBurst(int i, TextureType type, float volume, float sec) => StartPattern(i, type, volume, sec, 1, 0f);
+
+        private void StartPattern(int i, TextureType type, float volume, float sec, int count, float gap)
         {
             if (_bursts[i] != null) StopCoroutine(_bursts[i]);
-            if (_fingers[i].Texture.Active) SetTexture(_fingers[i], false, type, volume); // 다시 "톡" 시작되게 끊었다 켬
-            _bursts[i] = StartCoroutine(Burst(i, type, volume, sec));
+            if (_fingers[i].Texture.Active) SetTexture(_fingers[i], false, type, volume); // 다시 시작되게 끊었다 켬
+            _bursts[i] = StartCoroutine(Pattern(i, type, volume, sec, count, gap));
         }
 
-        private IEnumerator Burst(int i, TextureType type, float volume, float sec)
+        private IEnumerator Pattern(int i, TextureType type, float volume, float sec, int count, float gap)
         {
-            SetTexture(_fingers[i], true, type, volume);
-            yield return new WaitForSeconds(sec);
+            for (int k = 0; k < count; k++)
+            {
+                SetTexture(_fingers[i], true, type, volume);
+                yield return new WaitForSeconds(sec);
+                SetTexture(_fingers[i], false, type, volume);
+                if (k < count - 1 && gap > 0f) yield return new WaitForSeconds(gap);
+            }
             if (MixOn) SetTexture(_fingers[i], true, mixTexture, mixVolume);
-            else SetTexture(_fingers[i], false, type, volume);
             _bursts[i] = null;
         }
 
