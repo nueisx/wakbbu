@@ -32,6 +32,8 @@ namespace Interaction
         [SerializeField] private OVRInput.Button verticalModifier = OVRInput.Button.PrimaryHandTrigger;
         [SerializeField, Range(0f, 0.9f)] private float stickDeadZone = 0.2f;
         [SerializeField, Min(0.1f)] private float saveDelaySeconds = 1f;
+        [Tooltip("FOLLOW에서 ALIGN으로 돌아갈 때 트리거를 길게 눌러야 하는 시간(초).")]
+        [SerializeField, Min(0.2f)] private float holdToAlignSeconds = 1f;
 
         private const string ControllerPrefsKey = "WaxBall.GloveBallAnchor";
         private const string HandPrefsKey = "WaxBall.GloveBallAnchor.Hand";
@@ -49,6 +51,8 @@ namespace Interaction
         private HandTrackState handState = HandTrackState.Lost;
         private bool smoothValid;
         private float diameter;
+        private float triggerHeldSince = -1f;
+        private bool triggerNeedsRelease;
         private bool diameterStickArmed = true;
 
         /// <summary>FOLLOW 상태(저장한 위치로 컨트롤러를 따라가는 중)인가. false이면 ALIGN.</summary>
@@ -145,7 +149,32 @@ namespace Interaction
             bool tracked = TryGetAnchorPose(out Vector3 anchorPosition, out Quaternion anchorRotation);
 
             // 옆 그립을 누른 채 트리거는 디버그 글자 켜기/끄기(DebugOverlay)라서 위치 맞추기에서 뺀다.
-            if (OVRInput.GetDown(alignButton, ButtonController) && !OVRInput.Get(verticalModifier, ButtonController)) ToggleAlign(tracked, anchorPosition, anchorRotation);
+            bool gripHeld = OVRInput.Get(verticalModifier, ButtonController);
+            if (!following)
+            {
+                if (OVRInput.GetDown(alignButton, ButtonController) && !gripHeld)
+                {
+                    ToggleAlign(tracked, anchorPosition, anchorRotation);
+                    triggerNeedsRelease = true; // 붙이려고 누른 트리거를 계속 누르고 있어도 바로 ALIGN으로 돌아가지 않게
+                    triggerHeldSince = -1f;
+                }
+            }
+            else
+            {
+                // FOLLOW에서 ALIGN으로 돌아가려면 트리거를 holdToAlignSeconds(1초) 길게 눌러야 한다(실수로 눌러서 풀리는 것 방지).
+                bool pressed = OVRInput.Get(alignButton, ButtonController) && !gripHeld;
+                if (!pressed) { triggerNeedsRelease = false; triggerHeldSince = -1f; }
+                else if (!triggerNeedsRelease)
+                {
+                    if (triggerHeldSince < 0f) triggerHeldSince = Time.unscaledTime;
+                    if (Time.unscaledTime - triggerHeldSince >= holdToAlignSeconds)
+                    {
+                        following = false;
+                        triggerHeldSince = -1f;
+                        triggerNeedsRelease = true;
+                    }
+                }
+            }
             ApplyNudge(tracked, anchorRotation);
 
             if (following && tracked)
@@ -317,7 +346,8 @@ namespace Interaction
                 string sim = simultaneousRequested && !simultaneousOk ? " (simul. hands+ctrl FAILED)" : "";
                 string where = $"{mode} {hand} | {track} | {diameter * 100f:0.0} cm";
                 if (!following) return $"Ball: ALIGN {where} - {(UseHand ? "hold ball palm-up, press" : "overlap real ball, press")} {(Tuning.ballHand == BallHand.Left ? "R" : "L")}-Trigger{sim}";
-                return $"Ball: FOLLOW {where} | off {localPosition.x * 1000f:0} {localPosition.y * 1000f:0} {localPosition.z * 1000f:0} mm{sim}";
+                string hold = triggerHeldSince >= 0f ? $" | releasing {Mathf.Clamp01((Time.unscaledTime - triggerHeldSince) / holdToAlignSeconds):P0}" : "";
+                return $"Ball: FOLLOW {where}{hold} | off {localPosition.x * 1000f:0} {localPosition.y * 1000f:0} {localPosition.z * 1000f:0} mm{sim}";
             }
         }
     }
