@@ -77,9 +77,9 @@ namespace Interaction
 
         private void ResetToDefaults()
         {
-            for (int i = 0; i < light.Length; i++)
+            for (int i = 0; i < lightValue.Length; i++)
             {
-                light[i] = Tuning.gloveDefaultLight;
+                lightValue[i] = Tuning.gloveDefaultLight;
                 firm[i] = Tuning.gloveDefaultFirm;
             }
             calibrated = false;
@@ -142,7 +142,7 @@ namespace Interaction
         // 0 ~ Light를 0 ~ 0.3, Light ~ Firm을 0.3 ~ 1로 편다(Firm 위는 1).
         private float ToPressure(int i, float value)
         {
-            float l = Mathf.Max(0.01f, light[i]);
+            float l = Mathf.Max(0.01f, lightValue[i]);
             float f = Mathf.Max(l + 0.01f, firm[i]);
             if (value <= l) return Mathf.Clamp01(value / l) * 0.3f;
             return Mathf.Clamp01(0.3f + 0.7f * (value - l) / (f - l));
@@ -203,7 +203,7 @@ namespace Interaction
                 float firmMeasured = samples[i] > 0 ? sum[i] / samples[i] : -1f;
                 if (lightMeasured[i] < 0f || firmMeasured < 0f) continue;
                 if (firmMeasured - lightMeasured[i] < MinRange) continue;
-                light[i] = lightMeasured[i];
+                lightValue[i] = lightMeasured[i];
                 firm[i] = firmMeasured;
                 accepted++;
             }
@@ -231,12 +231,12 @@ namespace Interaction
                 string text = PlayerPrefs.GetString(PrefsKey, "");
                 if (string.IsNullOrEmpty(text)) return;
                 string[] parts = text.Split(',');
-                if (parts.Length != light.Length * 2) return;
+                if (parts.Length != lightValue.Length * 2) return;
                 var c = System.Globalization.CultureInfo.InvariantCulture;
-                for (int i = 0; i < light.Length; i++)
+                for (int i = 0; i < lightValue.Length; i++)
                 {
-                    light[i] = float.Parse(parts[i], c);
-                    firm[i] = float.Parse(parts[light.Length + i], c);
+                    lightValue[i] = float.Parse(parts[i], c);
+                    firm[i] = float.Parse(parts[lightValue.Length + i], c);
                 }
                 calibrated = true;
             }
@@ -252,11 +252,11 @@ namespace Interaction
             try
             {
                 var c = System.Globalization.CultureInfo.InvariantCulture;
-                var parts = new string[light.Length * 2];
-                for (int i = 0; i < light.Length; i++)
+                var parts = new string[lightValue.Length * 2];
+                for (int i = 0; i < lightValue.Length; i++)
                 {
-                    parts[i] = light[i].ToString("R", c);
-                    parts[light.Length + i] = firm[i].ToString("R", c);
+                    parts[i] = lightValue[i].ToString("R", c);
+                    parts[lightValue.Length + i] = firm[i].ToString("R", c);
                 }
                 PlayerPrefs.SetString(PrefsKey, string.Join(",", parts));
                 PlayerPrefs.Save();
