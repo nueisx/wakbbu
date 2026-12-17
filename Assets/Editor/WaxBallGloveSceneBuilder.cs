@@ -74,9 +74,6 @@ public static class WaxBallGloveSceneBuilder
             var serialized = new SerializedObject(manager);
             var property = serialized.FindProperty("launchSimultaneousHandsControllersOnStartup");
             if (property != null) property.boolValue = true;
-            // Depth API는 Scene 권한이 있어야 동작한다. 시작할 때 권한을 요청한다.
-            var scenePermission = serialized.FindProperty("requestScenePermissionOnStartup");
-            if (scenePermission != null) scenePermission.boolValue = true;
             serialized.ApplyModifiedProperties();
         }
 
@@ -102,18 +99,10 @@ public static class WaxBallGloveSceneBuilder
         {
             var recorderSerialized = new SerializedObject(recorder);
             recorderSerialized.FindProperty("requireGripForButton").boolValue = true;
-            // 옆 그립 + B는 Depth 가림 켜기/끄기로 쓴다. CSV 기록은 컨트롤러 버튼으로 시작하지 않는다(Inspector에서 켠다).
-            recorderSerialized.FindProperty("startWithButton").boolValue = false;
             recorderSerialized.ApplyModifiedProperties();
         }
 
-        // 4. 손 가림: Depth API(환경 깊이 가림). 손 제거는 끈다. 켜고 끄기는 DepthOcclusion 오브젝트의 Occlusion On.
-        var depth = new GameObject("DepthOcclusion");
-        depth.transform.SetParent(root.transform, false);
-        var depthManager = depth.AddComponent<Meta.XR.EnvironmentDepth.EnvironmentDepthManager>();
-        var occlusion = depth.AddComponent<WaxBallDepthOcclusion>();
-        WaxBallDevSceneBuilder.SetRef(occlusion, "depthManager", depthManager);
-        WaxBallDevSceneBuilder.SetRef(occlusion, "tuning", tuning);
+        // 4. 손 가림(Depth API)은 한계로 남기고 씬에 붙이지 않는다. 코드(WaxBallDepthOcclusion)와 셰이더 지원은 남아 있다.
 
         EditorSceneManager.MarkSceneDirty(root.scene);
         Selection.activeGameObject = root;
