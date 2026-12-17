@@ -285,14 +285,14 @@ namespace WaxBall
         [Range(0.002f, 0.05f)] public float gloveNudgeSpeed = 0.015f;
 
         [Header("장갑 모드: 접촉 자리와 세기")]
-        [Tooltip("엄지가 닿는 자리(공 로컬 방향). 공은 위치 맞추기 순간의 머리 방향(-z = 사용자 쪽)을 기준으로 손목(또는 컨트롤러)과 같이 돈다. 엄지는 공 앞(사용자 쪽).")]
-        public Vector3 gloveThumbDirection = new Vector3(0f, 0.15f, -1f);
+        [Tooltip("엄지가 닿는 자리(공 로컬 방향). 공은 위치 맞추기 순간의 머리 방향(-z = 사용자 쪽)을 기준으로 손목(또는 컨트롤러)과 같이 돈다. 엄지는 공 앞쪽 위(사용자 눈에 보이는 윗면 쪽). y가 클수록 윗면에 가깝다(손바닥 위 자세에서 위에서 내려다본다).")]
+        public Vector3 gloveThumbDirection = new Vector3(0f, 0.8f, -0.6f);
 
-        [Tooltip("검지가 닿는 자리(공 로컬 방향). 검지와 중지는 공 뒤쪽.")]
-        public Vector3 gloveIndexDirection = new Vector3(0.35f, 0.25f, 0.9f);
+        [Tooltip("검지가 닿는 자리(공 로컬 방향). 검지와 중지는 공 뒤쪽 위(윗면 쪽).")]
+        public Vector3 gloveIndexDirection = new Vector3(0.35f, 0.8f, 0.5f);
 
         [Tooltip("중지가 닿는 자리(공 로컬 방향).")]
-        public Vector3 gloveMiddleDirection = new Vector3(-0.35f, 0.25f, 0.9f);
+        public Vector3 gloveMiddleDirection = new Vector3(-0.35f, 0.8f, 0.5f);
 
         [Tooltip("장갑 모드: 리셋한 뒤 이 시간(초) 동안만 입력을 무시하고 그 뒤에는 바로 진행한다. 공을 계속 쥐고 있어서 손을 풀 때까지 기다리면 영원히 안 깨진다.")]
         [Range(0.2f, 5f)] public float gloveResetIgnoreSeconds = 1.5f;
