@@ -21,6 +21,7 @@ namespace Interaction
         [SerializeField] private WaxBallHapticsAdapter haptics;
         [SerializeField] private WaxBallAudio audioPlayer;
         [SerializeField] private WeArtAutoConnect glove;
+        [SerializeField] private GloveConnectionWatch gloveWatch;
         [SerializeField] private bool detailsOn = false;
         [SerializeField] private OVRInput.Button toggleButton = OVRInput.Button.PrimaryIndexTrigger;
         [SerializeField] private OVRInput.Button modifierButton = OVRInput.Button.PrimaryHandTrigger;
@@ -50,6 +51,7 @@ namespace Interaction
             if (haptics == null) haptics = FindObjectOfType<WaxBallHapticsAdapter>();
             if (audioPlayer == null) audioPlayer = FindObjectOfType<WaxBallAudio>();
             if (glove == null) glove = FindObjectOfType<WeArtAutoConnect>();
+            if (gloveWatch == null) gloveWatch = FindObjectOfType<GloveConnectionWatch>();
             BuildCompactLabel();
             ApplyVisibility();
         }
@@ -73,6 +75,7 @@ namespace Interaction
         private string GloveText()
         {
             if (glove == null) return "Glove: -";
+            if (gloveWatch != null && !string.IsNullOrEmpty(gloveWatch.ShortText)) return gloveWatch.ShortText;
             string status = glove.DebugStatus;
             int cut = status.IndexOf(" | ", System.StringComparison.Ordinal);
             return cut > 0 ? status.Substring(0, cut) : status.Split('\n')[0];

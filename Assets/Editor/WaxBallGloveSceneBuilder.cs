@@ -88,6 +88,10 @@ public static class WaxBallGloveSceneBuilder
         WaxBallDevSceneBuilder.SetRef(overlay, "tuning", tuning);
         WaxBallDevSceneBuilder.SetRef(overlay, "stateMachine", machine);
 
+        // 장갑 연결이 끊기면 "Glove LOST" 표시, 다시 붙으면 캘리브레이션 안내
+        var watch = root.AddComponent<GloveConnectionWatch>();
+        if (autoConnect != null) WaxBallDevSceneBuilder.SetRef(watch, "autoConnect", autoConnect);
+
         // 3. 진동 켜기/끄기(오른손 B). 기록은 옆 그립 + B로 옮긴다.
         var toggle = root.AddComponent<WaxHaptics.HapticsToggle>();
         WaxBallDevSceneBuilder.SetRef(toggle, "tuning", tuning);
