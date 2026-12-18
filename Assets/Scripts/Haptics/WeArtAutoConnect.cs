@@ -120,6 +120,7 @@ namespace WaxHaptics
             var holders = FindObjectsOfType<TouchDIVERInfo>(true);
             if (holders.Length == 0)
             {
+                calibrationStartTime = -1f; // 끊긴 뒤에는 SDK가 캘리브레이션을 지우므로 CALIBRATING 표시도 푼다
                 firstSeenTime = -1f;
                 status = "Glove: scanning...";
                 return;
@@ -137,6 +138,7 @@ namespace WaxHaptics
                         return;
                     case DeviceStatus.Connecting:
                     case DeviceStatus.Disconnecting:
+                        calibrationStartTime = -1f;
                         status = "Glove: connecting...";
                         return;
                 }
@@ -145,6 +147,8 @@ namespace WaxHaptics
                 if (candidate == null && holder.ConnectButton != null && holder.ConnectButton.gameObject.activeInHierarchy && holder.ConnectButton.interactable)
                     candidate = holder;
             }
+
+            calibrationStartTime = -1f; // 여기까지 왔으면 연결된 장갑이 없다
 
             if (candidate == null)
             {

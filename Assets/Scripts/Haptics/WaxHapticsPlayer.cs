@@ -25,6 +25,12 @@ namespace WaxHaptics
         [SerializeField] private WeArtHapticObject index;
         [SerializeField] private WeArtHapticObject middle;
 
+        [Header("저항(Force) 안전장치 (시연 중 장갑 센서 오류로 연결이 끊기는 것을 줄이려고)")]
+        [Tooltip("끄면 장갑 저항(Force)을 아예 보내지 않고 진동(Texture)만 쓴다. 켜면 아래 Force Cap까지만 낸다.")]
+        public bool forceEnabled = false;
+        [Tooltip("저항 상한. 아래 단계별 Force 값이 이보다 커도 이 값으로 잘린다.")]
+        [Range(0f, 1f)] public float forceCap = 0.3f;
+
         [Header("① 쥐기 시작: 단단한 껍질")]
         [Tooltip("껍질의 단단함. 쥐는 동안 이 힘으로 일정하게 버틴다")]
         [Range(0f, 1f)] public float shellMaxForce = 0.8f;
@@ -176,7 +182,8 @@ namespace WaxHaptics
 
         public void SetForceAll(float value)
         {
-            value = Mathf.Round(Mathf.Clamp01(value) * 50f) / 50f; // 0.02 단위로 끊어서 메시지 폭주 방지
+            value = forceEnabled ? Mathf.Min(Mathf.Clamp01(value), forceCap) : 0f;
+            value = Mathf.Round(value * 50f) / 50f; // 0.02 단위로 끊어서 메시지 폭주 방지
             CurrentForce = value;
             foreach (var h in _fingers)
             {
